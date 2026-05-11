@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["MAGSG375ZS.com.echois.app"],
+        "components": [
+          {
+            "/": "*",
+            "comment": "Match all paths — handles auth callbacks, invite links, etc."
+          }
+        ]
+      }
+    ]
+  }
+}

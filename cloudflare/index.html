@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Echois — A private journal for the moments that matter.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;1,400;1,700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #F5F0E8;
+      --ink: #141414;
+      --ink-secondary: #3A3530;
+      --ink-tertiary: #8A8077;
+      --border: #DDD8CE;
+      --terracotta: #6B1414;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 20px 24px;
+    }
+
+    .wordmark {
+      font-family: 'Fraunces', serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 22px;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.5px;
+    }
+
+    .wordmark span { color: var(--terracotta); }
+
+    main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 64px 24px;
+      text-align: center;
+    }
+
+    .hero { max-width: 560px; }
+
+    h1 {
+      font-family: 'Fraunces', serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: clamp(42px, 8vw, 72px);
+      color: var(--ink);
+      letter-spacing: -1.5px;
+      line-height: 1.05;
+      margin-bottom: 24px;
+    }
+
+    p {
+      font-size: 18px;
+      color: var(--ink-secondary);
+      line-height: 1.6;
+      margin-bottom: 40px;
+    }
+
+    .stores {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .store-btn {
+      display: inline-block;
+      background: var(--ink);
+      color: var(--bg);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+      padding: 14px 28px;
+    }
+
+    .store-btn:hover { background: #2a2520; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 24px;
+      display: flex;
+      gap: 24px;
+      justify-content: center;
+      font-size: 13px;
+      color: var(--ink-tertiary);
+    }
+
+    footer a {
+      color: var(--ink-tertiary);
+      text-decoration: none;
+    }
+
+    footer a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+
+  <header>
+    <a href="/" class="wordmark">EchOis<span>.</span></a>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>Every day is worth remembering.</h1>
+      <p>Echois is a private journal for families — a quiet place to record the ordinary moments before they slip away.</p>
+      <div class="stores">
+        <a href="https://apps.apple.com" class="store-btn">Download on the App Store</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <a href="/privacy.html">Privacy Policy</a>
+    <a href="/terms.html">Terms of Service</a>
+    <a href="mailto:privacy@echois.app">Contact</a>
+  </footer>
+
+</body>
+</html>

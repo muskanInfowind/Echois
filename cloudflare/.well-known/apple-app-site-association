@@ -1,0 +1,11 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "MAGSG375ZS.com.echois.app",
+        "paths": ["/invite/*", "/auth/*"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,700&amp;display=swap');
+    </style>
+  </defs>
+
+  <!-- Background: linen, no border-radius (iOS applies squircle mask) -->
+  <rect width="1024" height="1024" fill="#f5f0e8"/>
+
+  <!-- Italic lowercase e — Playfair Display Bold Italic -->
+  <text
+    x="512"
+    y="620"
+    font-family="'Playfair Display', Georgia, serif"
+    font-size="697"
+    font-weight="700"
+    font-style="italic"
+    fill="#1a1a16"
+    text-anchor="middle"
+    letter-spacing="-0.03em"
+  >e</text>
+
+  <!-- Terracotta period dot — bottom right -->
+  <circle cx="819" cy="800" r="41" fill="#c4553a"/>
+</svg>

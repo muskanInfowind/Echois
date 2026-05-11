@@ -1,0 +1,128 @@
+{
+  "expo": {
+    "name": "Echois",
+    "slug": "echois",
+    "version": "1.0.0",
+    "description": "A private family memory journal. Capture moments, record voice memos, and share memories with the people who matter most.",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/echois_logo_primary_transparent.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F5F0E8"
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.echois.app",
+      "associatedDomains": ["applinks:echois.app"],
+      "infoPlist": {
+        "NSCameraUsageDescription": "Echois uses your camera to capture memories.",
+        "NSPhotoLibraryUsageDescription": "Echois accesses your photos to add them to your journal.",
+        "NSMicrophoneUsageDescription": "Echois uses your microphone to record voice memos.",
+        "NSLocationWhenInUseUsageDescription": "Echois can tag the location of your memories (optional).",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FAF8F4"
+      },
+      "package": "com.echois.app",
+      "googleServicesFile": "./google-services.json",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "echois.app",
+              "pathPrefix": "/invite"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/echois_logo_primary_transparent.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#F5F0E8"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#1A1A1A"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Echois uses your camera to capture memories."
+        }
+      ],
+      "expo-font",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.echois.app",
+          "enableGooglePay": false
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "@sentry/react-native",
+      "react-native-compressor",
+      "expo-web-browser",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://sentry.io/",
+          "project": "echois",
+          "organization": "paola-beth"
+        }
+      ]
+    ],
+    "scheme": "echois",
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "0ddb80d4-b418-453a-aef2-94e354dc34ed"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0ddb80d4-b418-453a-aef2-94e354dc34ed"
+    }
+  }
+}

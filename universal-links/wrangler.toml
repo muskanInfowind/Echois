@@ -1,0 +1,8 @@
+name = "echois-well-known"
+main = "cloudflare-worker.js"
+compatibility_date = "2024-01-01"
+account_id = "974411d0fcf6e510ed2b2f8a8319acb4"
+
+routes = [
+  { pattern = "echois.app/*", zone_name = "echois.app" }
+]

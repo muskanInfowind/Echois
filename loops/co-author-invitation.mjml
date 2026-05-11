@@ -1,0 +1,94 @@
+<mjml>
+  <mj-head>
+    <mj-attributes>
+      <mj-all font-family="Georgia, serif" />
+      <mj-body background-color="#F5F0E8" />
+    </mj-attributes>
+    <mj-preview>Build your story together.&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</mj-preview>
+  </mj-head>
+  <mj-body background-color="#F5F0E8">
+    <mj-section background-color="#F5F0E8" padding="48px 0">
+      <mj-column padding="0 36px" background-color="#F5F0E8">
+
+        <mj-image
+          src="https://wfudefmrsfkjwxtdqklv.supabase.co/storage/v1/object/public/assets/echois_logo_primary.png"
+          alt="EchOis."
+          width="72px"
+          align="left"
+          padding-bottom="28px"
+          padding-top="0"
+        />
+
+        <mj-text
+          font-size="26px"
+          font-weight="bold"
+          font-style="italic"
+          line-height="1.3"
+          color="#141414"
+          padding-bottom="16px"
+          padding-top="0"
+        >
+          You've been invited to write together.
+        </mj-text>
+
+        <mj-text
+          font-size="15px"
+          color="#555555"
+          line-height="1.7"
+          padding-bottom="28px"
+          padding-top="0"
+        >
+          {senderName} has invited you to co-author a private journal on Echois. You'll be able to add your own entries, photos, and voice memos — building a shared record of the moments that matter.
+        </mj-text>
+
+        <mj-button
+          href="{inviteUrl}"
+          background-color="#141414"
+          color="#F5F0E8"
+          font-family="Georgia, serif"
+          font-style="italic"
+          font-size="15px"
+          letter-spacing="0.3px"
+          border-radius="0"
+          align="left"
+          inner-padding="14px 28px"
+          width="200px"
+        >
+          Accept invitation.
+        </mj-button>
+
+        <mj-text
+          font-size="13px"
+          color="#141414"
+          line-height="1.6"
+          padding-top="28px"
+          padding-bottom="8px"
+        >
+          Or copy this link into Safari if the button doesn't open the app:
+        </mj-text>
+
+        <mj-text
+          font-family="monospace"
+          font-size="12px"
+          color="#141414"
+          background-color="#ede8e0"
+          padding="12px 14px"
+        >
+          {inviteUrl}
+        </mj-text>
+
+        <mj-divider border-color="#ddd8d0" border-width="1px" padding-top="32px" padding-bottom="0" />
+        <mj-text
+          font-size="12px"
+          color="#9a9080"
+          line-height="1.6"
+          padding-top="20px"
+          padding-bottom="0"
+        >
+          This invitation expires in 7 days. You'll need the Echois app installed to accept it.
+        </mj-text>
+
+      </mj-column>
+    </mj-section>
+  </mj-body>
+</mjml>
