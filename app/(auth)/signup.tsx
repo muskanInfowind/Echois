@@ -16,9 +16,12 @@ import { authService } from '@/services/auth.service'
 import { colors, fonts, spacing } from '@/lib/theme'
 
 const schema = z.object({
-  displayName: z.string().min(1, 'Enter your name'),
-  email: z.string().email('Enter a valid email'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  displayName: z.string().trim().min(1, 'Enter your name'),
+  email: z.string().trim().email('Enter a valid email'),
+  password: z.string()
+    .min(8, 'Password must be at least 8 characters')
+    .regex(/[a-zA-Z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number'),
   confirmPassword: z.string(),
 }).refine((d) => d.password === d.confirmPassword, {
   message: "Passwords don't match",
@@ -34,6 +37,12 @@ export default function SignupScreen() {
 
   const { control, handleSubmit, watch, trigger, clearErrors, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
+    defaultValues: {
+      displayName: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
   })
   const confirmPasswordValue = watch('confirmPassword')
   useEffect(() => {
@@ -81,7 +90,7 @@ export default function SignupScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.backRow}>
           <TouchableOpacity onPress={() => router.back()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Go back">

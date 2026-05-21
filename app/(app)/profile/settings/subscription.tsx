@@ -40,7 +40,7 @@ export default function SubscriptionScreen() {
           if (pkg.packageType === 'ANNUAL') setAnnualPkg(pkg)
         }
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoadingOfferings(false))
   }, [])
 
@@ -81,7 +81,7 @@ export default function SubscriptionScreen() {
     const url = Platform.OS === 'android'
       ? 'https://play.google.com/store/account/subscriptions'
       : 'itms-apps://apps.apple.com/account/subscriptions'
-    Linking.openURL(url).catch(() => {})
+    Linking.openURL(url).catch(() => { })
   }
 
   const monthlyPrice = monthlyPkg?.product?.priceString ?? '$7.99'

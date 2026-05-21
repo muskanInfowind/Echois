@@ -2,10 +2,11 @@ import { useState, useRef, useCallback, useEffect } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   KeyboardAvoidingView, Platform, TextInput, Alert, Modal, Pressable,
-  FlatList,
+  FlatList, NativeModules, NativeEventEmitter,
 } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { isExpoGo } from '../../src/lib/platform'
+import VideoTrim, { showEditor } from 'react-native-video-trim'
 
 let DraggableFlatList: any
 let ScaleDecorator: any
@@ -77,7 +78,7 @@ export default function CreateScreen() {
   const { journal, upsertEntry, removeEntry, activeSharedJournalId, feedMode, lastTab, setFeedMode, setActiveSharedJournalId, upsertDraft, setDrafts } = useJournalStore()
   const drafts = useJournalStore((s) => s.drafts)
   const memberJournals = useMemberJournals()
-  const { canUseVoice, canUseTags, canUploadVideo, maxPhotosPerEntry, maxEntriesPerMonth } = useSubscription()
+  const { canUseVoice, canUseTags, canUploadVideo, maxPhotosPerEntry, maxVideosPerEntry, maxEntriesPerMonth, isPlus } = useSubscription()
 
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -119,6 +120,107 @@ export default function CreateScreen() {
   const [currentDraftId, setCurrentDraftId] = useState<string | null>(null)
   const [scopeDropdownOpen, setScopeDropdownOpen] = useState(false)
 
+  const trimmingVideoAspectRatio = useRef<number>(16 / 9)
+
+  useEffect(() => {
+    const activeModule = VideoTrim || NativeModules.VideoTrim
+    if (!activeModule) return
+
+    const handleFinishTrimming = async (event: any) => {
+      console.log('[VideoTrim] onFinishTrimming event:', event)
+      const outputPath = event.outputPath
+      if (!outputPath) return
+
+      try {
+        let trimmedUri = outputPath
+
+        // Decode URL-encoded characters (like %20 for spaces)
+        try {
+          trimmedUri = decodeURIComponent(trimmedUri)
+        } catch {}
+
+        // Ensure it has file:// prefix if it's a local file path
+        if (
+          trimmedUri &&
+          !trimmedUri.startsWith('file://') &&
+          !trimmedUri.startsWith('content://') &&
+          !trimmedUri.startsWith('http://') &&
+          !trimmedUri.startsWith('https://')
+        ) {
+          trimmedUri = trimmedUri.startsWith('/') ? `file://${trimmedUri}` : `file:///${trimmedUri}`
+        }
+
+        console.log('[VideoTrim] Normalized trimmed URI:', trimmedUri)
+
+        // Generate thumbnail using media service
+        const thumbnailUri = await mediaService.generateThumbnail(trimmedUri)
+        const durationS = event.duration ? Math.round(event.duration / 1000) : 0
+
+        setMedia((prev) => [...prev, {
+          uri: trimmedUri,
+          type: 'video' as const,
+          mimeType: 'video/mp4',
+          aspectRatio: trimmingVideoAspectRatio.current,
+          thumbnailUri,
+          durationS,
+        }])
+      } catch (err) {
+        console.error('[VideoTrim] Processing error:', err)
+        Alert.alert('Error', 'Could not process the trimmed video.')
+      }
+    }
+
+    const handleError = (event: any) => {
+      console.error('[VideoTrim] onError event:', event)
+      Alert.alert('Trimming error', event.message ?? 'An error occurred during trimming.')
+    }
+
+    // 1. Subscribe via NativeEventEmitter (standard old arch, and some new arch setups)
+    let eventEmitterSubscription: any = null
+    try {
+      const eventEmitter = new NativeEventEmitter(activeModule)
+      eventEmitterSubscription = eventEmitter.addListener('VideoTrim', (event) => {
+        if (event.name === 'onFinishTrimming') {
+          handleFinishTrimming(event)
+        } else if (event.name === 'onError') {
+          handleError(event)
+        }
+      })
+    } catch (e) {
+      if (__DEV__) console.warn('[VideoTrim] NativeEventEmitter initialization failed:', e)
+    }
+
+    // 2. Subscribe via direct turbo module methods (new arch)
+    let turboFinishSub: any = null
+    let turboErrorSub: any = null
+    try {
+      if (typeof activeModule.onFinishTrimming === 'function') {
+        turboFinishSub = activeModule.onFinishTrimming((event: any) => {
+          handleFinishTrimming(event)
+        })
+      }
+      if (typeof activeModule.onError === 'function') {
+        turboErrorSub = activeModule.onError((event: any) => {
+          handleError(event)
+        })
+      }
+    } catch (e) {
+      if (__DEV__) console.warn('[VideoTrim] TurboModule events subscription failed:', e)
+    }
+
+    return () => {
+      if (eventEmitterSubscription) {
+        eventEmitterSubscription.remove()
+      }
+      if (turboFinishSub && typeof turboFinishSub.remove === 'function') {
+        turboFinishSub.remove()
+      }
+      if (turboErrorSub && typeof turboErrorSub.remove === 'function') {
+        turboErrorSub.remove()
+      }
+    }
+  }, [])
+
   const bodyRef = useRef<TextInput>(null)
   const tagInputRef = useRef<TextInput>(null)
   const previewVideoRef = useRef<any>(null)
@@ -150,13 +252,13 @@ export default function CreateScreen() {
     if (!journal?.id) return
     entriesService.fetchAllTags(journal.id)
       .then((data) => setAllJournalTags(data.map((t) => t.tag)))
-      .catch(() => {})
+      .catch(() => { })
   }, [journal?.id])
 
   // Load drafts into the store so the count badge stays current
   useEffect(() => {
     if (!journal?.id) return
-    entriesService.fetchDrafts(journal.id).then(setDrafts).catch(() => {})
+    entriesService.fetchDrafts(journal.id).then(setDrafts).catch(() => { })
   }, [journal?.id])
 
   const tagSuggestions = tagInput.length >= 2
@@ -172,7 +274,7 @@ export default function CreateScreen() {
         entriesService.countTotal(user.id),
       ]).then(([monthly, lifetime]) => {
         if (monthly >= maxEntriesPerMonth || lifetime >= 50) setEntryLimitReached(true)
-      }).catch(() => {})
+      }).catch(() => { })
     }
 
     if (params.entryId) {
@@ -194,7 +296,7 @@ export default function CreateScreen() {
           entriesService.getEntryJournals(params.entryId!).then((ids) => {
             setSelectedJournalIds(ids)
             setOriginalJournalIds(ids)
-          }).catch(() => {})
+          }).catch(() => { })
         } else {
           setSelectedJournalIds([])
           setOriginalJournalIds([])
@@ -264,6 +366,11 @@ export default function CreateScreen() {
       Alert.alert('Camera access needed', 'Please allow camera access in Settings.')
       return
     }
+    const currentAttachmentCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
+    if (currentAttachmentCount >= 4) {
+      Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+      return
+    }
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: canUploadVideo ? ImagePicker.MediaTypeOptions.All : ImagePicker.MediaTypeOptions.Images,
       videoMaxDuration: 15,
@@ -280,10 +387,10 @@ export default function CreateScreen() {
         ])
         return
       }
-      const alreadyHasVideo = media.some((m) => m.type === 'video') ||
-        existingMedia.some((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id))
-      if (alreadyHasVideo) {
-        Alert.alert('One video at a time', 'Remove the existing video before adding another.')
+      const currentVideoCount = media.filter((m) => m.type === 'video').length +
+        existingMedia.filter((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id)).length
+      if (currentVideoCount >= maxVideosPerEntry) {
+        Alert.alert('Video Limit Reached', `Plus members can add up to ${maxVideosPerEntry} videos per entry.`)
         return
       }
       const thumbnailUri = await mediaService.generateThumbnail(a.uri)
@@ -297,10 +404,14 @@ export default function CreateScreen() {
       const keepPhotoCount = existingMedia.filter((m) => !removedMediaIds.includes(m.id) && m.mediaType !== 'audio').length
       const newPhotoCount = media.filter((m) => !(m as any)._isAudio && m.type !== 'video').length
       if (keepPhotoCount + newPhotoCount >= maxPhotosPerEntry) {
-        Alert.alert('Upgrade to Plus', 'Plus members can add up to 5 photos or videos per entry.', [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
-        ])
+        if (isPlus) {
+          Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+        } else {
+          Alert.alert('Upgrade to Plus', 'Plus members can add up to 4 attachments (photos, videos, or voice recordings) per entry.', [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
+          ])
+        }
         return
       }
       setMedia((prev) => [...prev, {
@@ -309,23 +420,55 @@ export default function CreateScreen() {
     }
   }
 
-  async function pickFromGallery() {
-    const keepPhotoCount = existingMedia.filter((m) => !removedMediaIds.includes(m.id) && m.mediaType !== 'audio').length
-    const newPhotoCount = media.filter((m) => !(m as any)._isAudio && m.type !== 'video').length
-    const photoSlots = maxPhotosPerEntry - keepPhotoCount - newPhotoCount
-    const alreadyHasVideo = media.some((m) => m.type === 'video') ||
-      existingMedia.some((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id))
-
-    if (photoSlots <= 0 && (!canUploadVideo || alreadyHasVideo)) {
-      Alert.alert('Upgrade to Plus', 'Plus members can add up to 5 photos or videos per entry.', [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
-      ])
+  function startTrimmingVideo(uri: string, width?: number, height?: number) {
+    const activeModule = VideoTrim || NativeModules.VideoTrim
+    if (!activeModule) {
+      Alert.alert(
+        'Feature Unavailable',
+        'Video trimming is not available in the development preview. Please trim it in your Photos app first.'
+      )
       return
     }
 
-    const videoSlot = !alreadyHasVideo && canUploadVideo ? 1 : 0
-    const selectionLimit = Math.max(1, photoSlots + videoSlot)
+    trimmingVideoAspectRatio.current = width && height ? width / height : 16 / 9
+
+    showEditor(uri, {
+      maxDuration: 15000,
+      saveToPhoto: false,
+      enablePreciseTrimming: true,
+    })
+  }
+
+  async function pickFromGallery() {
+    const currentAttachmentCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
+    if (currentAttachmentCount >= 4) {
+      Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+      return
+    }
+
+    const keepPhotoCount = existingMedia.filter((m) => !removedMediaIds.includes(m.id) && m.mediaType !== 'audio').length
+    const newPhotoCount = media.filter((m) => !(m as any)._isAudio && m.type !== 'video').length
+    const photoSlots = maxPhotosPerEntry - keepPhotoCount - newPhotoCount
+
+    const currentVideoCount = media.filter((m) => m.type === 'video').length +
+      existingMedia.filter((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id)).length
+    const videoSlots = maxVideosPerEntry - currentVideoCount
+
+    const totalSlots = 4 - currentAttachmentCount
+
+    if (photoSlots <= 0 && videoSlots <= 0) {
+      if (isPlus) {
+        Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+      } else {
+        Alert.alert('Upgrade to Plus', 'Plus members can add up to 4 attachments (photos, videos, or voice recordings) per entry.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
+        ])
+      }
+      return
+    }
+
+    const selectionLimit = Math.max(1, Math.min(totalSlots, Math.max(0, photoSlots) + Math.max(0, videoSlots)))
 
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: canUploadVideo ? ImagePicker.MediaTypeOptions.All : ImagePicker.MediaTypeOptions.Images,
@@ -339,36 +482,57 @@ export default function CreateScreen() {
     const photoAssets = result.assets.filter((a) => a.type !== 'video')
     const videoAssets = result.assets.filter((a) => a.type === 'video')
 
+    let addedCount = 0
+
     if (photoAssets.length > 0 && photoSlots > 0) {
-      setMedia((prev) => {
-        const existingUris = new Set(prev.map((m) => m.uri))
-        const toAdd: PickedMedia[] = photoAssets
-          .slice(0, photoSlots)
-          .filter((a) => !existingUris.has(a.uri))
-          .map((a) => ({ uri: a.uri, type: 'photo' as const, mimeType: 'image/jpeg', aspectRatio: a.width / a.height }))
-        return [...prev, ...toAdd].slice(0, maxPhotosPerEntry)
-      })
+      const allowedPhotos = Math.min(photoSlots, totalSlots - addedCount)
+      if (allowedPhotos > 0) {
+        setMedia((prev) => {
+          const existingUris = new Set(prev.map((m) => m.uri))
+          const toAdd: PickedMedia[] = photoAssets
+            .filter((a) => !existingUris.has(a.uri))
+            .slice(0, allowedPhotos)
+            .map((a) => ({ uri: a.uri, type: 'photo' as const, mimeType: 'image/jpeg', aspectRatio: a.width / a.height }))
+          addedCount += toAdd.length
+          return [...prev, ...toAdd].slice(0, maxPhotosPerEntry)
+        })
+      }
     }
 
-    if (!alreadyHasVideo && canUploadVideo && videoAssets.length > 0) {
-      const v = videoAssets[0]
-      // Hard fallback — some Android devices don't enforce the duration limit
-      if (v.duration && v.duration > 15500) {
-        Alert.alert('Video too long', 'Please select a clip 15 seconds or shorter. Trim it in your Photos app first, then import it here.')
-      } else {
-        try {
-          const thumbnailUri = await mediaService.generateThumbnail(v.uri)
-          setMedia((prev) => [...prev, {
-            uri: v.uri, type: 'video' as const, mimeType: v.mimeType ?? 'video/mp4',
-            aspectRatio: v.width && v.height ? v.width / v.height : 16 / 9,
-            thumbnailUri, durationS: v.duration ? Math.round(v.duration / 1000) : 0,
-          }])
-        } catch {
-          Alert.alert('Error', 'Could not process the selected video. Please try again.')
+    if (canUploadVideo && videoAssets.length > 0 && videoSlots > 0) {
+      const allowedVideos = Math.min(videoSlots, totalSlots - addedCount)
+      const toAddVideos = videoAssets.slice(0, allowedVideos)
+
+      for (const v of toAddVideos) {
+        if (v.duration && v.duration > 15500) {
+          Alert.alert(
+            'Video too long',
+            'Videos must be 15 seconds or shorter. Would you like to trim this video now?',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Trim', onPress: () => startTrimmingVideo(v.uri, v.width, v.height) },
+            ]
+          )
+        } else {
+          try {
+            const thumbnailUri = await mediaService.generateThumbnail(v.uri)
+            setMedia((prev) => [...prev, {
+              uri: v.uri, type: 'video' as const, mimeType: v.mimeType ?? 'video/mp4',
+              aspectRatio: v.width && v.height ? v.width / v.height : 16 / 9,
+              thumbnailUri, durationS: v.duration ? Math.round(v.duration / 1000) : 0,
+            }])
+          } catch {
+            Alert.alert('Error', 'Could not process the selected video. Please try again.')
+          }
         }
       }
-      if (videoAssets.length > 1) {
-        Alert.alert('One video at a time', 'Only the first video was added.')
+
+      if (videoAssets.length > allowedVideos) {
+        if (allowedVideos === 1) {
+          Alert.alert('Video limit reached', 'Only the first video was added because of the limit.')
+        } else {
+          Alert.alert('Video limit reached', `Only the first ${allowedVideos} videos were added because of the limit.`)
+        }
       }
     }
   }
@@ -379,6 +543,11 @@ export default function CreateScreen() {
 
   async function handleMicPress() {
     if (canUseVoice) {
+      const currentActiveCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
+      if (currentActiveCount >= 4) {
+        Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+        return
+      }
       const warned = await AsyncStorage.getItem('voice_limit_shown')
       if (warned) {
         setShowVoiceRecorder(true)
@@ -391,7 +560,7 @@ export default function CreateScreen() {
             {
               text: 'Start Recording',
               onPress: () => {
-                AsyncStorage.setItem('voice_limit_shown', '1').catch(() => {})
+                AsyncStorage.setItem('voice_limit_shown', '1').catch(() => { })
                 setShowVoiceRecorder(true)
               },
             },
@@ -410,9 +579,27 @@ export default function CreateScreen() {
     }
   }
 
-  function handleVoiceSave(uri: string, durationMs: number, _trimStartMs: number, _trimEndMs: number, waveform: number[]) {
+  function handleVoiceSave(
+    uri: string,
+    durationMs: number,
+    trimStartMs: number,
+    trimEndMs: number,
+    waveform: number[],
+    originalDurationMs?: number
+  ) {
     setShowVoiceRecorder(false)
-    const newItem = { uri, type: 'audio' as const, mimeType: 'audio/m4a', aspectRatio: 1, _isAudio: true, durationMs, _waveform: waveform } as any
+    const newItem = {
+      uri,
+      type: 'audio' as const,
+      mimeType: 'audio/m4a',
+      aspectRatio: 1,
+      _isAudio: true,
+      durationMs,
+      originalDurationMs: originalDurationMs ?? durationMs,
+      trimStartMs,
+      trimEndMs,
+      _waveform: waveform,
+    } as any
     if (trimReplacingId) {
       if (trimReplacingId.startsWith('new-')) {
         // Replace existing unsaved audio item in the media array
@@ -498,8 +685,11 @@ export default function CreateScreen() {
           const m = media[i] as any
           if (m._isAudio) {
             const path = await mediaService.uploadFile(journal.id, params.entryId, m.uri, 'audio', m.mimeType ?? 'audio/m4a')
-            const attached = await mediaService.attachMedia(params.entryId, path, 'audio', keepCount + i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => {})
+            const dbPath = (m.trimStartMs !== undefined && m.trimEndMs !== undefined)
+              ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
+              : path
+            const attached = await mediaService.attachMedia(params.entryId, dbPath, 'audio', keepCount + i, Math.round(m.durationMs / 1000))
+            transcriptionService.transcribeMedia(attached.id).catch(() => { })
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, params.entryId, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -509,7 +699,7 @@ export default function CreateScreen() {
             const resizedUri = await mediaService.resizeForUpload(m.uri)
             const path = await mediaService.uploadFile(journal.id, params.entryId, resizedUri, m.type, m.mimeType)
             const attached = await mediaService.attachMedia(params.entryId, path, m.type, keepCount + i, undefined, m.aspectRatio)
-            if (m.type === 'photo' && profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => {})
+            if (m.type === 'photo' && profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => { })
           }
         }
         entryId = params.entryId
@@ -532,8 +722,11 @@ export default function CreateScreen() {
           const m = media[i] as any
           if (m._isAudio) {
             const path = await mediaService.uploadFile(journal.id, entry.id, m.uri, 'audio', m.mimeType ?? 'audio/m4a')
-            const attached = await mediaService.attachMedia(entry.id, path, 'audio', i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => {})
+            const dbPath = (m.trimStartMs !== undefined && m.trimEndMs !== undefined)
+              ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
+              : path
+            const attached = await mediaService.attachMedia(entry.id, dbPath, 'audio', i, Math.round(m.durationMs / 1000))
+            transcriptionService.transcribeMedia(attached.id).catch(() => { })
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, entry.id, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -543,7 +736,7 @@ export default function CreateScreen() {
             const resizedUri = await mediaService.resizeForUpload(m.uri)
             const path = await mediaService.uploadFile(journal.id, entry.id, resizedUri, m.type, m.mimeType)
             const attached = await mediaService.attachMedia(entry.id, path, m.type, i, undefined, m.aspectRatio)
-            if (profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => {})
+            if (profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => { })
           }
         }
         entryId = entry.id
@@ -555,7 +748,7 @@ export default function CreateScreen() {
       if (isEditing) {
         // currentSelected is empty if scope changed away from 'family'
         const currentSelected = sharingScope === 'family' ? selectedJournalIds : []
-        const added   = currentSelected.filter((id) => !originalJournalIds.includes(id))
+        const added = currentSelected.filter((id) => !originalJournalIds.includes(id))
         const removed = originalJournalIds.filter((id) => !currentSelected.includes(id))
         if (added.length > 0) await entriesService.shareToJournals(entryId, added)
         await Promise.all(removed.map((id) => entriesService.unshareFromJournal(entryId, id)))
@@ -566,7 +759,7 @@ export default function CreateScreen() {
       upsertEntry(full)
       // If entry was written using a custom (Mine) prompt, delete that prompt now
       if (selectedPrompt?.isMine && selectedPrompt.id) {
-        promptsService.deleteUserPrompt(selectedPrompt.id).catch(() => {})
+        promptsService.deleteUserPrompt(selectedPrompt.id).catch(() => { })
       }
       if (sharingScope === 'family' && selectedJournalIds.length > 0) {
         for (const jId of selectedJournalIds) {
@@ -750,8 +943,11 @@ export default function CreateScreen() {
           const m = media[i] as any
           if (m._isAudio) {
             const path = await mediaService.uploadFile(journal.id, activeDraftId, m.uri, 'audio', m.mimeType ?? 'audio/m4a')
-            const attached = await mediaService.attachMedia(activeDraftId, path, 'audio', keepCount + i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => {})
+            const dbPath = (m.trimStartMs !== undefined && m.trimEndMs !== undefined)
+              ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
+              : path
+            const attached = await mediaService.attachMedia(activeDraftId, dbPath, 'audio', keepCount + i, Math.round(m.durationMs / 1000))
+            transcriptionService.transcribeMedia(attached.id).catch(() => { })
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, activeDraftId, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -761,7 +957,7 @@ export default function CreateScreen() {
             const resizedUri = await mediaService.resizeForUpload(m.uri)
             const path = await mediaService.uploadFile(journal.id, activeDraftId, resizedUri, m.type, m.mimeType)
             const attached = await mediaService.attachMedia(activeDraftId, path, m.type, keepCount + i, undefined, m.aspectRatio)
-            if (m.type === 'photo' && profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => {})
+            if (m.type === 'photo' && profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => { })
           }
         }
         entryId = activeDraftId
@@ -785,8 +981,11 @@ export default function CreateScreen() {
           const m = media[i] as any
           if (m._isAudio) {
             const path = await mediaService.uploadFile(journal.id, entry.id, m.uri, 'audio', m.mimeType ?? 'audio/m4a')
-            const attached = await mediaService.attachMedia(entry.id, path, 'audio', i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => {})
+            const dbPath = (m.trimStartMs !== undefined && m.trimEndMs !== undefined)
+              ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
+              : path
+            const attached = await mediaService.attachMedia(entry.id, dbPath, 'audio', i, Math.round(m.durationMs / 1000))
+            transcriptionService.transcribeMedia(attached.id).catch(() => { })
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, entry.id, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -796,7 +995,7 @@ export default function CreateScreen() {
             const resizedUri = await mediaService.resizeForUpload(m.uri)
             const path = await mediaService.uploadFile(journal.id, entry.id, resizedUri, m.type, m.mimeType)
             const attached = await mediaService.attachMedia(entry.id, path, m.type, i, undefined, m.aspectRatio)
-            if (m.type === 'photo' && profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => {})
+            if (m.type === 'photo' && profile?.photo_analysis_enabled) mediaService.tagPhoto(attached.id).catch(() => { })
           }
         }
         entryId = entry.id
@@ -878,7 +1077,14 @@ export default function CreateScreen() {
               onPress={() => {
                 const uri = (m as any).uri as string
                 const dur = (m as any).durationMs as number ?? 0
-                setVoicePreload({ uri, durationMs: dur, waveform })
+                const origDur = (m as any).originalDurationMs as number ?? dur
+                const tStart = (m as any).trimStartMs ?? 0
+                const tEnd = (m as any).trimEndMs ?? origDur
+                setVoicePreload({
+                  uri: `${uri}${uri.includes('?') ? '&' : '?'}t=${tStart},${tEnd}`,
+                  durationMs: origDur,
+                  waveform,
+                })
                 setTrimModeOnOpen(true)
                 setTrimReplacingId(`new-${i}`)
                 setShowVoiceRecorder(true)
@@ -1008,13 +1214,13 @@ export default function CreateScreen() {
                 onPress={canUseTags
                   ? () => setShowTagArea(true)
                   : () => Alert.alert(
-                      'Plus Feature',
-                      'Organize entries with custom tags on Echois Plus.',
-                      [
-                        { text: 'Not now', style: 'cancel' },
-                        { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription' as any) },
-                      ]
-                    )
+                    'Plus Feature',
+                    'Organize entries with custom tags on Echois Plus.',
+                    [
+                      { text: 'Not now', style: 'cancel' },
+                      { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription' as any) },
+                    ]
+                  )
                 }
                 hitSlop={8}
               >
@@ -1071,32 +1277,32 @@ export default function CreateScreen() {
             <View style={styles.mediaRowWrapper}>
               {(!isExpoGo && DraggableFlatList) ? (
                 <DraggableFlatList<MediaItem>
-                data={[
-                  ...existingMedia
-                    .filter((m) => !removedMediaIds.includes(m.id))
-                    .map((m): MediaItem => ({ key: m.id, kind: 'existing', data: m })),
-                  ...media.map((m, i): MediaItem => ({ key: `new-${i}`, kind: 'new', index: i, data: m })),
-                ]}
-                horizontal
-                keyExtractor={(item) => item.key}
-                onDragBegin={() => {
-                  if (dragHintTimer.current) clearTimeout(dragHintTimer.current)
-                  setShowDragHint(false)
-                }}
-                onDragEnd={({ data }) => {
-                  // Rebuild existingMedia and media arrays from the new order
-                  const newExisting: ExistingMedia[] = []
-                  const newMedia: PickedMedia[] = []
-                  data.forEach((item) => {
-                    if (item.kind === 'existing') newExisting.push(item.data)
-                    else newMedia.push(item.data)
-                  })
-                  setExistingMedia(newExisting)
-                  setMedia(newMedia)
-                }}
-                contentContainerStyle={styles.mediaRow}
-                showsHorizontalScrollIndicator={false}
-                renderItem={renderMediaItem}
+                  data={[
+                    ...existingMedia
+                      .filter((m) => !removedMediaIds.includes(m.id))
+                      .map((m): MediaItem => ({ key: m.id, kind: 'existing', data: m })),
+                    ...media.map((m, i): MediaItem => ({ key: `new-${i}`, kind: 'new', index: i, data: m })),
+                  ]}
+                  horizontal
+                  keyExtractor={(item: MediaItem) => item.key}
+                  onDragBegin={() => {
+                    if (dragHintTimer.current) clearTimeout(dragHintTimer.current)
+                    setShowDragHint(false)
+                  }}
+                  onDragEnd={({ data }: { data: MediaItem[] }) => {
+                    // Rebuild existingMedia and media arrays from the new order
+                    const newExisting: ExistingMedia[] = []
+                    const newMedia: PickedMedia[] = []
+                    data.forEach((item: MediaItem) => {
+                      if (item.kind === 'existing') newExisting.push(item.data)
+                      else newMedia.push(item.data)
+                    })
+                    setExistingMedia(newExisting)
+                    setMedia(newMedia)
+                  }}
+                  contentContainerStyle={styles.mediaRow}
+                  showsHorizontalScrollIndicator={false}
+                  renderItem={renderMediaItem}
 
                 />
               ) : (
@@ -1315,7 +1521,7 @@ export default function CreateScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => {
-          previewVideoRef.current?.unloadAsync().catch(() => {})
+          previewVideoRef.current?.unloadAsync().catch(() => { })
           setPreviewVideoUri(null)
         }}
       >
@@ -1323,7 +1529,7 @@ export default function CreateScreen() {
           <TouchableOpacity
             style={styles.previewClose}
             onPress={() => {
-              previewVideoRef.current?.unloadAsync().catch(() => {})
+              previewVideoRef.current?.unloadAsync().catch(() => { })
               setPreviewVideoUri(null)
             }}
           >

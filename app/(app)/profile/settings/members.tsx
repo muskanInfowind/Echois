@@ -112,18 +112,18 @@ export default function MembersScreen() {
               const allMembers: Member[] = []
               results.forEach((members, idx) => {
                 const journal = owned[idx]
-                ;(members as any[]).forEach((m: any) => {
-                  if (m.role === 'co_author') {
-                    if (!map[m.user_id]) map[m.user_id] = []
-                    map[m.user_id].push({ id: journal.id, name: journal.name })
-                    if (!allMembers.some((am) => am.user_id === m.user_id)) allMembers.push(m)
-                  }
-                })
+                  ; (members as any[]).forEach((m: any) => {
+                    if (m.role === 'co_author') {
+                      if (!map[m.user_id]) map[m.user_id] = []
+                      map[m.user_id].push({ id: journal.id, name: journal.name })
+                      if (!allMembers.some((am) => am.user_id === m.user_id)) allMembers.push(m)
+                    }
+                  })
               })
               setCoAuthorJournalMap(map)
               setAllCoAuthors(allMembers)
             })
-            .catch(() => {})
+            .catch(() => { })
         }
         const paramInOwned = journalIdParam ? owned.find((j) => j.id === journalIdParam) : null
         const paramInJoined = journalIdParam ? joined.find((j) => j.id === journalIdParam) : null
@@ -161,7 +161,7 @@ export default function MembersScreen() {
   useEffect(() => {
     invitationsService.getReceivedPendingInvitations()
       .then(setReceivedInvites)
-      .catch(() => {})
+      .catch(() => { })
   }, [])
 
   async function toggleJournalMembers(journalId: string) {
@@ -227,7 +227,7 @@ export default function MembersScreen() {
         text: 'Remove', style: 'destructive',
         onPress: async () => {
           try {
-            if (selectedJournalId) invitationsService.notifyRemoval(selectedJournalId, member.user_id, 'co_author').catch(() => {})
+            if (selectedJournalId) invitationsService.notifyRemoval(selectedJournalId, member.user_id, 'co_author').catch(() => { })
             await invitationsService.removeCoAuthorFromAllJournals(member.user_id)
             setCoAuthors((prev) => prev.filter((m) => m.user_id !== member.user_id))
           } catch {
@@ -313,7 +313,7 @@ export default function MembersScreen() {
         text: 'Remove', style: 'destructive',
         onPress: async () => {
           try {
-            invitationsService.notifyRemoval(personalJournal.id, member.user_id, 'connection').catch(() => {})
+            invitationsService.notifyRemoval(personalJournal.id, member.user_id, 'connection').catch(() => { })
             await invitationsService.removeConnection(personalJournal.id, member.user_id, user!.id)
             setConnections((prev) => prev.filter((m) => m.user_id !== member.user_id))
           } catch {
@@ -1028,17 +1028,17 @@ function MemberList({
   return (
     <View style={styles.memberList}>
       {members.map((m, i) => {
-        const name           = m.profiles?.display_name ?? ''
-        const initial        = name.charAt(0).toUpperCase()
-        const color          = avatarColor(m.user_id)
-        const photoUrl       = m.profiles?.avatar_url
-        const isOwner        = m.role === 'owner'
-        const last           = i === members.length - 1 && pendingInvites.length === 0
+        const name = m.profiles?.display_name ?? ''
+        const initial = name.charAt(0).toUpperCase()
+        const color = avatarColor(m.user_id)
+        const photoUrl = m.profiles?.avatar_url
+        const isOwner = m.role === 'owner'
+        const last = i === members.length - 1 && pendingInvites.length === 0
         const coAuthorJournals = coAuthorJournalMap?.[m.user_id] ?? []
         const isAlsoCoAuthor = coAuthorJournals.length > 0
         const isPendingConnection = !!pendingConnectionIds?.has(m.user_id)
-        const canConnect     = !!onConnect && !isOwner && !alreadyConnectedIds?.has(m.user_id) && !isPendingConnection
-        const isConnecting   = connectingUserId === m.user_id
+        const canConnect = !!onConnect && !isOwner && !alreadyConnectedIds?.has(m.user_id) && !isPendingConnection
+        const isConnecting = connectingUserId === m.user_id
 
         const rowContent = (
           <View style={[styles.memberRow, !last && styles.memberRowBorder]}>

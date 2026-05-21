@@ -280,6 +280,77 @@ function inviteHTML(token) {
 </html>`
 }
 
+const ASSET_LINKS = JSON.stringify([
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.echois.app",
+      "sha256_cert_fingerprints": ["A1:18:0C:FC:D0:27:49:BC:FD:11:24:3E:F3:D3:DB:33:DA:2E:BC:2C:B1:E2:DC:14:1C:F1:E7:8E:7C:B2:2E:A9"]
+    }
+  }
+])
+
+function authCallbackHTML(searchParamsString) {
+  const deepLink = `echois://auth/callback?${searchParamsString}`
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Verifying your account — Echois</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,600;1,400;1,700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --bg: #F5F0E8; --ink: #141414; --ink-secondary: #3A3530; --ink-tertiary: #8A8077; --border: #DDD8CE; --terracotta: #B87333; }
+    body { background: var(--bg); color: var(--ink); font-family: 'DM Sans', sans-serif; font-weight: 300; line-height: 1.7; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; }
+    header { border-bottom: 1px solid var(--border); padding: 20px 24px; }
+    .wordmark { font-family: 'Fraunces', serif; font-style: italic; font-weight: 700; font-size: 22px; color: var(--ink); text-decoration: none; letter-spacing: -0.5px; }
+    .wordmark span { color: var(--terracotta); }
+    main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 64px 24px; text-align: center; }
+    .rule { width: 28px; height: 2px; background: var(--terracotta); margin: 0 auto 32px; }
+    h1 { font-family: 'Fraunces', serif; font-style: italic; font-weight: 700; font-size: clamp(32px, 8vw, 52px); color: var(--ink); letter-spacing: -1px; line-height: 1.1; margin-bottom: 16px; max-width: 480px; }
+    p { font-size: 15px; color: var(--ink-tertiary); max-width: 380px; margin: 0 auto 40px; line-height: 1.7; }
+    .spinner { border: 3px solid var(--border); border-top: 3px solid var(--ink); border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 32px; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .btn-primary { display: inline-block; background: var(--ink); color: var(--bg); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; letter-spacing: 1px; text-transform: uppercase; text-decoration: none; padding: 16px 32px; margin-bottom: 16px; width: 100%; max-width: 320px; }
+    .btn-secondary { display: inline-block; background: transparent; color: var(--ink-tertiary); font-family: 'DM Sans', sans-serif; font-size: 13px; letter-spacing: 0.5px; text-decoration: none; padding: 12px 32px; border: 1px solid var(--border); width: 100%; max-width: 320px; }
+    .btn-secondary:hover { color: var(--ink); border-color: var(--ink); }
+    .actions { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; }
+    footer { border-top: 1px solid var(--border); padding: 20px 24px; display: flex; gap: 24px; justify-content: center; font-size: 12px; color: var(--ink-tertiary); }
+    footer a { color: var(--ink-tertiary); text-decoration: none; }
+    footer a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="wordmark">EchOis<span>.</span></a>
+  </header>
+  <main>
+    <div class="rule"></div>
+    <div class="spinner"></div>
+    <h1>Confirming your account...</h1>
+    <p>We are opening the Echois app to complete your sign-in. If the app doesn't open automatically, tap the button below.</p>
+    <div class="actions">
+      <a href="${deepLink}" class="btn-primary">Open in Echois</a>
+    </div>
+  </main>
+  <footer>
+    <a href="/privacy">Privacy Policy</a>
+    <a href="/terms">Terms of Service</a>
+  </footer>
+  <script>
+    // Try to open the app immediately; if it fails, the page stays visible
+    setTimeout(function() {
+      window.location.href = '${deepLink}';
+    }, 500);
+  </script>
+</body>
+</html>`
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url)
@@ -294,8 +365,26 @@ export default {
       })
     }
 
+    if (url.pathname === '/auth/callback') {
+      return new Response(authCallbackHTML(url.searchParams.toString()), {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        },
+      })
+    }
+
     if (url.pathname === '/.well-known/apple-app-site-association') {
       return new Response(AASA, {
+        headers: {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'public, max-age=3600',
+        },
+      })
+    }
+
+    if (url.pathname === '/.well-known/assetlinks.json') {
+      return new Response(ASSET_LINKS, {
         headers: {
           'Content-Type': 'application/json',
           'Cache-Control': 'public, max-age=3600',

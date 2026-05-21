@@ -41,7 +41,13 @@ export function VoiceMemoPlayer({ media, canEdit = false }: VoiceMemoPlayerProps
   const [editedTranscript, setEditedTranscript] = useState(media.transcript ?? '')
   const [isSavingTranscript, setIsSavingTranscript] = useState(false)
 
-  const duration = media.duration_s ?? 0
+  // Parse trim offsets from storage_path (e.g. ?t=start,end or &t=start,end)
+  const match = media.storage_path.match(/[?&]t=(\d+),(\d+)/)
+  const trimStartMs = match ? parseInt(match[1], 10) : 0
+  const trimEndMs = match ? parseInt(match[2], 10) : ((media.duration_s ?? 0) * 1000)
+  const trimmedDurationMs = trimEndMs - trimStartMs
+  const duration = trimmedDurationMs > 0 ? (trimmedDurationMs / 1000) : (media.duration_s ?? 0)
+
   const waveform = entryWaveform(media.id)
 
   useEffect(() => {
@@ -66,6 +72,10 @@ export function VoiceMemoPlayer({ media, canEdit = false }: VoiceMemoPlayerProps
             await soundRef.current.pauseAsync()
             setIsPlaying(false)
           } else {
+            const currentPos = status.positionMillis ?? 0
+            if (currentPos >= trimEndMs || currentPos < trimStartMs) {
+              await soundRef.current.setPositionAsync(trimStartMs)
+            }
             await soundRef.current.playAsync()
             setIsPlaying(true)
           }
@@ -77,15 +87,26 @@ export function VoiceMemoPlayer({ media, canEdit = false }: VoiceMemoPlayerProps
       await Audio.setAudioModeAsync({ playsInSilentModeIOS: true })
       const { sound } = await Audio.Sound.createAsync(
         { uri: signedUrl },
-        { shouldPlay: true },
+        { shouldPlay: true, positionMillis: trimStartMs },
         (status) => {
           if (!status.isLoaded) return
           const pos = status.positionMillis ?? 0
-          const dur = (status.durationMillis ?? (duration * 1000)) || 1
-          setProgress(pos / dur)
+          
+          if (pos >= trimEndMs) {
+            sound.pauseAsync()
+            setIsPlaying(false)
+            setProgress(0)
+            sound.setPositionAsync(trimStartMs)
+            return
+          }
+
+          const relativePos = Math.max(0, pos - trimStartMs)
+          setProgress(Math.min(1, relativePos / (trimmedDurationMs || 1)))
+
           if (status.didJustFinish) {
             setIsPlaying(false)
             setProgress(0)
+            sound.setPositionAsync(trimStartMs)
           }
         }
       )

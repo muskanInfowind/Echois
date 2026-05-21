@@ -19,10 +19,10 @@ import { colors, fonts, spacing } from '@/lib/theme'
 
 const MEDIA_FILTERS: { label: string; value: MediaFilter | null }[] = [
   { label: 'All Media', value: null },
-  { label: 'Written',   value: 'written' },
-  { label: 'Voice',     value: 'audio' },
-  { label: 'Photos',    value: 'photo' },
-  { label: 'Video',     value: 'video' },
+  { label: 'Written', value: 'written' },
+  { label: 'Voice', value: 'audio' },
+  { label: 'Photos', value: 'photo' },
+  { label: 'Video', value: 'video' },
 ]
 
 const ALL_MEDIA_VALUES: MediaFilter[] = ['photo', 'written', 'audio', 'video']
@@ -54,7 +54,7 @@ export default function ShelfScreen() {
   const [viewMode, setViewMode] = useState<ViewMode>('list')
   const [activeTags, setActiveTags] = useState<Set<string>>(new Set())
   const yearScrollRef = useRef<ScrollView>(null)
-  const [renaming, setRenaming] = useState<{ year: number; quarter: 1|2|3|4; current: string } | null>(null)
+  const [renaming, setRenaming] = useState<{ year: number; quarter: 1 | 2 | 3 | 4; current: string } | null>(null)
   const [renameText, setRenameText] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [showSearch, setShowSearch] = useState(false)
@@ -112,7 +112,7 @@ export default function ShelfScreen() {
     ])
   }
 
-  function startRename(year: number, quarter: 1|2|3|4, currentName: string | null) {
+  function startRename(year: number, quarter: 1 | 2 | 3 | 4, currentName: string | null) {
     setRenameText(currentName ?? '')
     setRenaming({ year, quarter, current: currentName ?? '' })
   }
@@ -128,7 +128,7 @@ export default function ShelfScreen() {
     await persistQuarterName(renaming.year, renaming.quarter, null)
   }
 
-  async function persistQuarterName(year: number, quarter: 1|2|3|4, name: string | null) {
+  async function persistQuarterName(year: number, quarter: 1 | 2 | 3 | 4, name: string | null) {
     if (!journal) return
     try {
       await quarterService.setName(journal.id, year, quarter, name)
@@ -414,34 +414,34 @@ export default function ShelfScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.tagFilters}
             >
-            {activeTags.size > 0 && (
-              <TouchableOpacity
-                style={[styles.tagPill, styles.tagPillClear]}
-                onPress={() => setActiveTags(new Set())}
-              >
-                <Ionicons name="close" size={10} color={colors.inkTertiary} />
-                <Text style={styles.tagPillLabel}>Clear</Text>
-              </TouchableOpacity>
-            )}
-            {quarterTags.map((tag) => {
-              const active = activeTags.has(tag)
-              return (
+              {activeTags.size > 0 && (
                 <TouchableOpacity
-                  key={tag}
-                  style={[styles.tagPill, active && styles.tagPillActive]}
-                  onPress={() => setActiveTags((prev) => {
-                    const next = new Set(prev)
-                    next.has(tag) ? next.delete(tag) : next.add(tag)
-                    return next
-                  })}
+                  style={[styles.tagPill, styles.tagPillClear]}
+                  onPress={() => setActiveTags(new Set())}
                 >
-                  <Text style={[styles.tagPillLabel, active && styles.tagPillLabelActive]}>
-                    {tag}
-                  </Text>
+                  <Ionicons name="close" size={10} color={colors.inkTertiary} />
+                  <Text style={styles.tagPillLabel}>Clear</Text>
                 </TouchableOpacity>
-              )
-            })}
-          </ScrollView>
+              )}
+              {quarterTags.map((tag) => {
+                const active = activeTags.has(tag)
+                return (
+                  <TouchableOpacity
+                    key={tag}
+                    style={[styles.tagPill, active && styles.tagPillActive]}
+                    onPress={() => setActiveTags((prev) => {
+                      const next = new Set(prev)
+                      next.has(tag) ? next.delete(tag) : next.add(tag)
+                      return next
+                    })}
+                  >
+                    <Text style={[styles.tagPillLabel, active && styles.tagPillLabelActive]}>
+                      {tag}
+                    </Text>
+                  </TouchableOpacity>
+                )
+              })}
+            </ScrollView>
           </View>
         )}
       </View>
@@ -599,7 +599,7 @@ export default function ShelfScreen() {
               style={renameStyles.input}
               value={renameText}
               onChangeText={setRenameText}
-              placeholder={QUARTER_RANGES[(renaming?.quarter ?? 1) as 1|2|3|4]}
+              placeholder={QUARTER_RANGES[(renaming?.quarter ?? 1) as 1 | 2 | 3 | 4]}
               placeholderTextColor={colors.inkTertiary}
               autoFocus
               maxLength={40}
@@ -635,7 +635,7 @@ function ShelfGridCell({ entry, isPlus, onPress }: { entry: EntryWithMedia; isPl
   const [imgUri, setImgUri] = useState<string | null>(null)
   useEffect(() => {
     if (!primary) return
-    mediaService.getSignedUrl(primary.storage_path).then(setImgUri).catch(() => {})
+    mediaService.getSignedUrl(primary.storage_path).then(setImgUri).catch(() => { })
   }, [primary?.storage_path])
 
   const title = entry.title ?? entry.body ?? null
@@ -645,7 +645,7 @@ function ShelfGridCell({ entry, isPlus, onPress }: { entry: EntryWithMedia; isPl
   return (
     <TouchableOpacity style={styles.gridCell} onPress={onPress} activeOpacity={0.8}>
       {primary && imgUri ? (
-        <Image source={{ uri: imgUri }} style={styles.gridImage} contentFit="cover" />
+        <Image source={{ uri: imgUri }} style={[styles.gridImage, { aspectRatio: primary.aspect_ratio ?? (4 / 3), height: undefined }]} contentFit="contain" />
       ) : isVoice ? (
         <View style={[styles.gridImageFallback, styles.gridFallbackVoice]}>
           {transcript ? (
@@ -958,6 +958,7 @@ const styles = StyleSheet.create({
   gridImage: {
     width: '100%',
     height: 130,
+    backgroundColor: colors.border,
   },
   gridImageFallback: {
     width: '100%',

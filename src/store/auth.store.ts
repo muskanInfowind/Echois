@@ -23,7 +23,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   profile: null,
   subscription: null,
-  isLoading: false,
+  isLoading: true,
   pendingInviteToken: null,
 
   setSession: (session) =>

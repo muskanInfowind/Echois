@@ -99,6 +99,7 @@ export function DraftPublishBar({ entryId, onPublished, onKeepAsDraft }: Props) 
       {/* Segmented toggle */}
       <View style={styles.segControl}>
         {(['myjournal', 'ours', 'feed'] as Destination[]).map((dest) => {
+          if (dest === 'ours' && memberJournals.length === 0) return null
           const label = dest === 'myjournal' ? 'My Journal' : dest === 'ours' ? 'Ours' : 'Feed'
           const isActive = selected === dest
           return (

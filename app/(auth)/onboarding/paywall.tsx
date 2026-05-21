@@ -21,7 +21,7 @@ const FREE_FEATURES = [
 
 const PLUS_FEATURES = [
   'Unlimited entries',
-  'Up to 5 photos per entry',
+  'Up to 4 attachments (photos, videos, voice)',
   'Up to 2 videos per entry',
   'Voice memos + transcription',
   'Tags & full archive',

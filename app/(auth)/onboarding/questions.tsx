@@ -123,7 +123,7 @@ export default function OnboardingQuestionsScreen() {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
 
         {/* Progress bar */}
@@ -265,21 +265,58 @@ export default function OnboardingQuestionsScreen() {
                 <Text style={styles.question}>When's your birthday?</Text>
                 <Text style={styles.subtitle}>Help us celebrate you on your day.</Text>
               </View>
+
               {showDatePicker ? (
-                <DateTimePicker
-                  value={birthday ?? new Date(1990, 0, 1)}
-                  mode="date"
-                  display="spinner"
-                  onChange={(_, date) => setBirthday(date ?? null)}
-                  maximumDate={new Date()}
-                  themeVariant="light"
-                  textColor={colors.ink}
-                  style={styles.datePicker}
-                />
+                <View style={styles.pickerWrapper}>
+                  <DateTimePicker
+                    value={birthday ?? new Date(1990, 0, 1)}
+                    mode="date"
+                    display="spinner"
+                    onChange={(event, date) => {
+                      if (Platform.OS === 'android') {
+                        setShowDatePicker(false)
+                      }
+                      if (date) setBirthday(date)
+                    }}
+                    maximumDate={new Date()}
+                    themeVariant="light"
+                    textColor={colors.ink}
+                    style={styles.datePicker}
+                  />
+                  {Platform.OS === 'ios' && (
+                    <TouchableOpacity
+                      style={styles.doneBtn}
+                      onPress={() => setShowDatePicker(false)}
+                      activeOpacity={0.75}
+                    >
+                      <Text style={styles.doneBtnLabel}>Done</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               ) : (
-                <TouchableOpacity style={styles.addDayBtn} onPress={() => setShowDatePicker(true)} activeOpacity={0.75}>
-                  <Text style={styles.addDayLabel}>Add my day.</Text>
-                </TouchableOpacity>
+                birthday ? (
+                  <TouchableOpacity
+                    style={styles.selectedDateWrapper}
+                    onPress={() => setShowDatePicker(true)}
+                    activeOpacity={0.75}
+                  >
+                    <View style={styles.selectedDateCard}>
+                      <Ionicons name="calendar-outline" size={20} color={colors.terracotta} />
+                      <Text style={styles.selectedDateText}>
+                        {birthday.toLocaleDateString('en-US', {
+                          month: 'long',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </Text>
+                    </View>
+                    <Text style={styles.changeDateText}>Tap to change your birthday</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.addDayBtn} onPress={() => setShowDatePicker(true)} activeOpacity={0.75}>
+                    <Text style={styles.addDayLabel}>Add my day.</Text>
+                  </TouchableOpacity>
+                )
               )}
             </View>
           )}
@@ -476,5 +513,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.bg,
     letterSpacing: 0.5,
+  },
+  selectedDateWrapper: {
+    alignItems: 'center',
+    gap: 8,
+    marginVertical: spacing.md,
+  },
+  selectedDateCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderColor: colors.border,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: spacing.md,
+    width: '100%',
+    justifyContent: 'center',
+  },
+  selectedDateText: {
+    fontFamily: fonts.subheading,
+    fontSize: 16,
+    color: colors.ink,
+  },
+  changeDateText: {
+    fontFamily: fonts.ui,
+    fontSize: 12,
+    color: colors.inkTertiary,
+    textDecorationLine: 'underline',
+  },
+  pickerWrapper: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 12,
+  },
+  doneBtn: {
+    backgroundColor: colors.ink,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
+    width: '100%',
+    alignItems: 'center',
+  },
+  doneBtnLabel: {
+    fontFamily: fonts.uiBold,
+    fontSize: 14,
+    color: colors.bg,
   },
 })

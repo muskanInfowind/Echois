@@ -13,7 +13,7 @@ const VOICE_CONSENT_KEY = 'echois:voice_consent_v1'
 export interface VoiceRecorderProps {
   visible: boolean
   onClose: () => void
-  onSave: (uri: string, durationMs: number, trimStartMs: number, trimEndMs: number, waveform: number[]) => void
+  onSave: (uri: string, durationMs: number, trimStartMs: number, trimEndMs: number, waveform: number[], originalDurationMs?: number) => void
   preloadUri?: string
   preloadDurationMs?: number
   preloadWaveform?: number[]
@@ -23,6 +23,7 @@ export interface VoiceRecorderProps {
 type RecordState = 'idle' | 'recording' | 'stopped' | 'trimming'
 
 const BAR_COUNT = 28
+const WAVEFORM_WIDTH = BAR_COUNT * 3 + (BAR_COUNT - 1) * 3 // 165px
 const SILENT_LEVEL = 0.05
 const HANDLE_W = 18
 const MAX_DURATION_MS = 10 * 60 * 1000 // 10 minutes
@@ -43,7 +44,6 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
 
   // Trim state
   const [trimDisplay, setTrimDisplay] = useState({ start: 0, end: 1 }) // fractions 0–1
-  const trimBarWidthRef = useRef(0)
   const startFracRef = useRef(0)
   const endFracRef = useRef(1)
   const startInitRef = useRef(0)
@@ -63,8 +63,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
       onStartShouldSetPanResponder: () => true,
       onPanResponderGrant: () => { startInitRef.current = startFracRef.current },
       onPanResponderMove: (_, { dx }) => {
-        if (!trimBarWidthRef.current) return
-        const f = Math.max(0, Math.min(endFracRef.current - 0.05, startInitRef.current + dx / trimBarWidthRef.current))
+        const f = Math.max(0, Math.min(endFracRef.current - 0.05, startInitRef.current + dx / WAVEFORM_WIDTH))
         startFracRef.current = f
         setTrimDisplay({ start: f, end: endFracRef.current })
       },
@@ -76,8 +75,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
       onStartShouldSetPanResponder: () => true,
       onPanResponderGrant: () => { endInitRef.current = endFracRef.current },
       onPanResponderMove: (_, { dx }) => {
-        if (!trimBarWidthRef.current) return
-        const f = Math.max(startFracRef.current + 0.05, Math.min(1, endInitRef.current + dx / trimBarWidthRef.current))
+        const f = Math.max(startFracRef.current + 0.05, Math.min(1, endInitRef.current + dx / WAVEFORM_WIDTH))
         endFracRef.current = f
         setTrimDisplay({ start: startFracRef.current, end: f })
       },
@@ -99,12 +97,53 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
   // Preload an existing audio URI directly into 'stopped' state for trim/review
   useEffect(() => {
     if (visible && preloadUri) {
-      setRecordingUri(preloadUri)
-      setDurationMs(preloadDurationMs ?? 0)
+      // Extract trim from preloadUri if present (e.g. ?t=start,end or &t=start,end)
+      const match = preloadUri.match(/[?&]t=(\d+),(\d+)/)
+      const tStart = match ? parseInt(match[1], 10) : 0
+      const tEnd = match ? parseInt(match[2], 10) : 0
+
+      // Strip query parameters for local playback
+      const cleanUri = preloadUri.split('?')[0]
+      setRecordingUri(cleanUri)
+
       const wv = preloadWaveform ?? Array(BAR_COUNT).fill(0.5)
       meterHistoryRef.current = [...wv]
       wv.forEach((v, i) => barsRef.current[i]?.setValue(v))
+      
       setState(startInTrim ? 'trimming' : 'stopped')
+
+      // Briefly load the audio to determine the exact raw original duration
+      Audio.Sound.createAsync({ uri: cleanUri }).then(({ sound, status }) => {
+        if (status.isLoaded) {
+          const originalDuration = status.durationMillis ?? preloadDurationMs ?? 0
+          setDurationMs(originalDuration)
+          sound.unloadAsync().catch(() => {})
+
+          if (tStart > 0 || tEnd > 0) {
+            const startFrac = originalDuration > 0 ? Math.min(0.95, tStart / originalDuration) : 0
+            const endFrac = originalDuration > 0 ? Math.max(startFrac + 0.05, Math.min(1, tEnd / originalDuration)) : 1
+            startFracRef.current = startFrac
+            endFracRef.current = endFrac
+            setTrimDisplay({ start: startFrac, end: endFrac })
+          } else {
+            resetTrim()
+          }
+        } else {
+          throw new Error('Sound not loaded')
+        }
+      }).catch(() => {
+        const originalDuration = preloadDurationMs ?? 0
+        setDurationMs(originalDuration)
+        if (tStart > 0 || tEnd > 0) {
+          const startFrac = originalDuration > 0 ? Math.min(0.95, tStart / originalDuration) : 0
+          const endFrac = originalDuration > 0 ? Math.max(startFrac + 0.05, Math.min(1, tEnd / originalDuration)) : 1
+          startFracRef.current = startFrac
+          endFracRef.current = endFrac
+          setTrimDisplay({ start: startFrac, end: endFrac })
+        } else {
+          resetTrim()
+        }
+      })
     }
   }, [visible, preloadUri])
 
@@ -266,7 +305,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
     if (!recordingUri) return
     // Prevent concurrent sound creation
     if (isCreatingSoundRef.current) return
-    const trimStartMs = state === 'trimming' ? Math.round(trimDisplay.start * durationMs) : 0
+    const trimStartMs = Math.round(startFracRef.current * durationMs)
 
     if (isPlaying) {
       await soundRef.current?.pauseAsync()
@@ -286,7 +325,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
           (status) => {
             if (!status.isLoaded) return
             // Stop at trim end
-            const trimEndMs = state === 'trimming' ? Math.round(endFracRef.current * durationMs) : durationMs
+            const trimEndMs = Math.round(endFracRef.current * durationMs)
             if (status.positionMillis >= trimEndMs) {
               s.pauseAsync()
               if (isMountedRef.current) setIsPlaying(false)
@@ -306,7 +345,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
     if (!recordingUri) return
     const trimStartMs = Math.round(trimDisplay.start * durationMs)
     const trimEndMs = Math.round(trimDisplay.end * durationMs)
-    onSave(recordingUri, trimEndMs - trimStartMs, trimStartMs, trimEndMs, [...meterHistoryRef.current])
+    onSave(recordingUri, trimEndMs - trimStartMs, trimStartMs, trimEndMs, [...meterHistoryRef.current], durationMs)
   }
 
   function enterTrim() {
@@ -359,10 +398,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
           {state === 'trimming' ? (
             <View style={styles.trimWrapper}>
               {/* Waveform behind the trim region */}
-              <View
-                style={styles.trimTrack}
-                onLayout={(e) => { trimBarWidthRef.current = e.nativeEvent.layout.width }}
-              >
+              <View style={styles.trimTrack}>
                 {barsRef.current.map((bar, i) => {
                   const frac = i / (BAR_COUNT - 1)
                   const inRegion = frac >= trimDisplay.start && frac <= trimDisplay.end
@@ -383,18 +419,22 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
 
                 {/* Start handle */}
                 <View
-                  style={[styles.trimHandle, { left: trimDisplay.start * trimBarWidthRef.current - HANDLE_W / 2 }]}
+                  style={[styles.trimHandle, { left: trimDisplay.start * WAVEFORM_WIDTH - HANDLE_W / 2 }]}
                   {...startPan.panHandlers}
                 >
-                  <View style={styles.trimHandleBar} />
+                  <View style={styles.trimHandleBar}>
+                    <View style={styles.trimHandleDot} />
+                  </View>
                 </View>
 
                 {/* End handle */}
                 <View
-                  style={[styles.trimHandle, { left: trimDisplay.end * trimBarWidthRef.current - HANDLE_W / 2 }]}
+                  style={[styles.trimHandle, { left: trimDisplay.end * WAVEFORM_WIDTH - HANDLE_W / 2 }]}
                   {...endPan.panHandlers}
                 >
-                  <View style={styles.trimHandleBar} />
+                  <View style={styles.trimHandleBar}>
+                    <View style={styles.trimHandleDot} />
+                  </View>
                 </View>
               </View>
               <Text style={styles.trimDuration}>
@@ -420,7 +460,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
           )}
 
           {/* Timer */}
-          <Text style={styles.timer}>{formatTime(durationMs)}</Text>
+          <Text style={styles.timer}>{formatTime(trimmedMs)}</Text>
 
           {/* Status label */}
           <Text style={styles.statusLabel}>
@@ -546,8 +586,11 @@ const styles = StyleSheet.create({
   trimWrapper: {
     gap: 8,
     marginVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trimTrack: {
+    width: WAVEFORM_WIDTH,
     height: 80,
     flexDirection: 'row',
     alignItems: 'center',
@@ -566,9 +609,26 @@ const styles = StyleSheet.create({
   },
   trimHandleBar: {
     width: 3,
-    height: 72,
-    backgroundColor: colors.ink,
+    height: 60, // Match the exact audio waveform height!
+    backgroundColor: colors.terracotta,
     borderRadius: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  trimHandleDot: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: colors.terracotta,
+    borderWidth: 2,
+    borderColor: '#FFF', // Contrast ring
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1.5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 2,
+    elevation: 3,
   },
   trimDuration: {
     fontFamily: fonts.body,

@@ -24,8 +24,8 @@ android/
 *.env
 
 # Firebase / Google Play — replace placeholders with real files, never commit real versions
-google-services.json
-google-play-service-account.json
+# google-services.json
+# google-play-service-account.json
 
 # Supabase local
 supabase/.branches

@@ -27,6 +27,9 @@ export default function ForgotPasswordScreen() {
 
   const { control, handleSubmit, formState: { errors }, getValues } = useForm<FormData>({
     resolver: zodResolver(schema),
+    defaultValues: {
+      email: '',
+    },
   })
 
   async function onSubmit({ email }: FormData) {

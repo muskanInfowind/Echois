@@ -107,28 +107,35 @@ export const mediaService = {
     // If storage cleanup fails after DB delete, files are orphaned but the entry is gone (acceptable).
     const { error } = await supabase.from('entry_media').delete().eq('id', mediaId)
     if (error) throw error
-    const paths = [storagePath, ...(thumbnailPath ? [thumbnailPath] : [])]
+    const cleanPath = storagePath.split('?')[0]
+    const paths = [cleanPath, ...(thumbnailPath ? [thumbnailPath] : [])]
     await supabase.storage.from(BUCKET).remove(paths).catch(() => { })
   },
 
   async getSignedUrl(storagePath: string, expiresIn = 3600): Promise<string> {
     if (storagePath.startsWith('http')) return storagePath
 
+    const parts = storagePath.split('?')
+    const cleanPath = parts[0]
+    const querySuffix = parts[1] ? `?${parts[1]}` : ''
+
     const cached = URL_CACHE.get(storagePath)
     if (cached && cached.expiresAt > Date.now()) return cached.url
 
     const { data, error } = await supabase.storage
       .from(BUCKET)
-      .createSignedUrl(storagePath, expiresIn)
+      .createSignedUrl(cleanPath, expiresIn)
     if (error || !data) throw error ?? new Error('Failed to create signed URL')
+
+    const signedUrlWithQuery = data.signedUrl + (data.signedUrl.includes('?') ? `&${parts[1] || ''}` : querySuffix)
 
     if (URL_CACHE.size >= URL_CACHE_MAX) {
       // Evict the oldest entry (Map preserves insertion order)
       const oldestKey = URL_CACHE.keys().next().value
       if (oldestKey) URL_CACHE.delete(oldestKey)
     }
-    URL_CACHE.set(storagePath, { url: data.signedUrl, expiresAt: Date.now() + URL_CACHE_TTL })
-    return data.signedUrl
+    URL_CACHE.set(storagePath, { url: signedUrlWithQuery, expiresAt: Date.now() + URL_CACHE_TTL })
+    return signedUrlWithQuery
   },
 
   getPublicUrl(storagePath: string): string {

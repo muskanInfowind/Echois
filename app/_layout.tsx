@@ -128,7 +128,7 @@ export default Sentry.wrap(function RootLayout() {
     const onOnboarding = segments[0] === '(auth)' && segments[1] === 'onboarding'
     if (!profile.onboarding_complete && !onOnboarding) {
       router.replace('/(auth)/onboarding/questions')
-    } else if (profile.onboarding_complete && inAuthGroup && !onOnboarding) {
+    } else if (profile.onboarding_complete && inAuthGroup) {
       if (pendingInviteToken) {
         router.replace({ pathname: '/invite/[token]', params: { token: pendingInviteToken } } as any)
       } else {

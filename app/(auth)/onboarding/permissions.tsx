@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Camera } from 'expo-camera'
@@ -44,11 +44,15 @@ export default function PermissionsScreen() {
     if (enabled.photos) await ImagePicker.requestMediaLibraryPermissionsAsync()
     if (enabled.microphone) await Audio.requestPermissionsAsync()
     if (enabled.notifications) {
-      const { status } = await Notifications.requestPermissionsAsync()
-      if (status === 'granted' && user) {
-        const projectId = Constants.expoConfig?.extra?.eas?.projectId
-        const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)
-        await authService.savePushToken(user.id, token.data)
+      try {
+        const { status } = await Notifications.requestPermissionsAsync()
+        if (status === 'granted' && user) {
+          const projectId = Constants.expoConfig?.extra?.eas?.projectId
+          const token = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)
+          await authService.savePushToken(user.id, token.data)
+        }
+      } catch (err) {
+        console.warn('Push notification token retrieval failed:', err)
       }
     }
     if (enabled.location) await Location.requestForegroundPermissionsAsync()
@@ -60,9 +64,12 @@ export default function PermissionsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.content}>
-
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.header}>
           <Text style={styles.title}>A few ways Echois{'\n'}helps document your story...</Text>
           <Text style={styles.subtitle}>
@@ -102,16 +109,15 @@ export default function PermissionsScreen() {
             <Text style={styles.skip}>Skip all</Text>
           </TouchableOpacity>
         </View>
-
-      </View>
+      </ScrollView>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
-  content: {
-    flex: 1,
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.xxl,
     gap: spacing.xl,

@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, TouchableOpacity, ActivityIndicator,
   KeyboardAvoidingView, Platform, Alert,
 } from 'react-native'
+import { Image } from 'expo-image'
 import * as Haptics from 'expo-haptics'
 import { ScrollView, Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated'
@@ -28,7 +29,7 @@ function CommentRow({
   onDelete,
   onAuthorTap,
 }: {
-  comment: { id: string; authorId: string; author: string; body: string }
+  comment: { id: string; authorId: string; author: string; avatarUrl: string | null; body: string }
   canDelete: boolean
   onDelete: () => void
   onAuthorTap?: (authorId: string, displayName: string) => void
@@ -54,7 +55,11 @@ function CommentRow({
     <GestureDetector gesture={pan}>
       <View style={styles.commentRow}>
         <View style={styles.commenterAvatar}>
-          <Text style={styles.commenterInitial}>{comment.author.charAt(0).toUpperCase()}</Text>
+          {comment.avatarUrl ? (
+            <Image source={{ uri: comment.avatarUrl }} style={styles.commenterAvatarImage} contentFit="cover" />
+          ) : (
+            <Text style={styles.commenterInitial}>{comment.author.charAt(0).toUpperCase()}</Text>
+          )}
         </View>
         <View style={styles.commentContent}>
           <TouchableOpacity
@@ -133,7 +138,11 @@ export default function EntryDetailScreen() {
     : ''
 
   const displayComments = comments.map((c) => ({
-    id: c.id, authorId: c.author_id, author: c.profiles?.display_name ?? 'Unknown', body: c.body ?? c.transcript ?? '',
+    id: c.id,
+    authorId: c.author_id,
+    author: c.profiles?.display_name ?? 'Unknown',
+    avatarUrl: c.profiles?.avatar_url ?? null,
+    body: c.body ?? c.transcript ?? '',
   }))
 
   async function deleteComment(commentId: string) {
@@ -445,6 +454,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.taupe,
     alignItems: 'center', justifyContent: 'center',
     flexShrink: 0,
+    overflow: 'hidden',
+  },
+  commenterAvatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   commenterInitial: {
     fontFamily: fonts.uiBold,

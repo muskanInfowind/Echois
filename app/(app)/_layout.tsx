@@ -1,24 +1,35 @@
 import { Tabs } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { OfflineBanner } from '@/components/OfflineBanner'
 import { colors } from '@/lib/theme'
 
 export default function AppLayout() {
+  const insets = useSafeAreaInsets()
+  const dynamicTabBarHeight = 60 + insets.bottom
+  const dynamicTabBarPaddingBottom = insets.bottom > 0 ? insets.bottom : 8
+
   return (
     <View style={{ flex: 1 }}>
       <OfflineBanner />
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: colors.ink,
-        tabBarInactiveTintColor: colors.inkTertiary,
-        tabBarShowLabel: false,
-        // @ts-expect-error — sceneContainerStyle is valid at runtime but missing from the BottomTabNavigationOptions type definition in this RN version
-        sceneContainerStyle: { backgroundColor: colors.bg },
-      }}
-    >
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          tabBarStyle: [
+            styles.tabBar,
+            {
+              height: dynamicTabBarHeight,
+              paddingBottom: dynamicTabBarPaddingBottom,
+            },
+          ],
+          tabBarActiveTintColor: colors.ink,
+          tabBarInactiveTintColor: colors.inkTertiary,
+          tabBarShowLabel: false,
+          // @ts-expect-error — sceneContainerStyle is valid at runtime but missing from the BottomTabNavigationOptions type definition in this RN version
+          sceneContainerStyle: { backgroundColor: colors.bg },
+        }}
+      >
       <Tabs.Screen
         name="feed"
         options={{

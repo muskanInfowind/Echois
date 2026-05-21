@@ -65,11 +65,16 @@ function AttributionRow({ entry, onPress }: { entry: EntryWithMedia; onPress: ()
   const name = entry.profiles?.display_name ?? ''
   const initial = name.charAt(0).toUpperCase()
   const color = avatarColor(entry.author_id)
+  const avatarUrl = entry.profiles?.avatar_url
 
   return (
     <Pressable style={attrStyles.row} onPress={onPress}>
       <View style={[attrStyles.avatar, { backgroundColor: color }]}>
-        <Text style={attrStyles.avatarInitial}>{initial}</Text>
+        {avatarUrl ? (
+          <Image source={{ uri: avatarUrl }} style={attrStyles.avatarImage} contentFit="cover" />
+        ) : (
+          <Text style={attrStyles.avatarInitial}>{initial}</Text>
+        )}
       </View>
       <Text style={attrStyles.name}>{name}</Text>
     </Pressable>
@@ -92,6 +97,12 @@ const attrStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
   },
   avatarInitial: {
     fontFamily: fonts.serif,
@@ -120,11 +131,16 @@ export default function SocialScreen() {
   const [showNotifications, setShowNotifications] = useState(false)
   const [inviteEmail, setInviteEmail] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const [blockedEmails, setBlockedEmails] = useState<string[]>([])
   const { notifications: socialNotifications, unreadCount, markAllRead: markSocialNotificationsRead, refresh: refreshNotifications } = useNotifications()
 
   async function sendConnectionInvite() {
-    const email = inviteEmail.trim()
+    const email = inviteEmail.trim().toLowerCase()
     if (!journal || !email) return
+    if (blockedEmails.includes(email)) {
+      Alert.alert('Already invited', `${email} has already been invited or is connected.`)
+      return
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       Alert.alert('Invalid email', 'Please enter a valid email address.')
       return
@@ -133,6 +149,8 @@ export default function SocialScreen() {
     try {
       await invitationsService.sendInvitation(journal.id, email, 'connection')
       Alert.alert('Invite sent', `${email} will be able to view and comment on your shared entries.`)
+      // Add to blocked list to prevent repeat invites this session
+      setBlockedEmails((prev) => [...prev, email])
       setInviteEmail('')
       setShowInvite(false)
     } catch (err: any) {
@@ -147,13 +165,38 @@ export default function SocialScreen() {
     }
   }
 
-  async function load() {
-    const timeout = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('load_timeout')), 10000)
-    )
-    const data = await Promise.race([entriesService.fetchExtendedFeed(), timeout])
-    setEntries(data)
-  }
+  // Load pending invitations and existing members to block duplicate sends
+  useEffect(() => {
+    async function loadBlocked() {
+      if (!journal) return
+      const blocked = new Set<string>()
+      try {
+        const pending = await invitationsService.getPendingInvitations(journal.id)
+        pending.forEach(p => {
+          if (p.email) blocked.add(p.email.toLowerCase())
+        })
+        const members = await invitationsService.getMembers(journal.id)
+        // members may include profiles but not email; fetch via getMemberEmail RPC
+        const emailPromises = members.map((m: any) => invitationsService.getMemberEmail(m.user_id))
+        const emails = await Promise.all(emailPromises)
+        emails.forEach(e => {
+          if (e) blocked.add(e.toLowerCase())
+        })
+        setBlockedEmails(Array.from(blocked))
+      } catch (e) {
+        // ignore errors, keep any already loaded blocked emails
+      }
+    }
+    loadBlocked()
+  }, [journal?.id])
+async function load() {
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error('load_timeout')), 10000)
+  )
+  const data = await Promise.race([entriesService.fetchExtendedFeed(), timeout])
+  setEntries(data)
+}
+
 
   async function refresh() {
     setIsRefreshing(true)

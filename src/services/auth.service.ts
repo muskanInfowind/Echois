@@ -149,6 +149,12 @@ export const authService = {
     if (error) throw error
   },
 
+  async activateTrial(): Promise<any> {
+    const { data, error } = await (supabase as any).rpc('activate_trial')
+    if (error) throw error
+    return data
+  },
+
   async getSubscription(userId: string) {
     const { data, error } = await supabase
       .from('subscriptions')

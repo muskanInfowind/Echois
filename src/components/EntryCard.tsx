@@ -79,7 +79,7 @@ export function EntryCard({ entry, commentPreview, showDate = false, showLocatio
       const uris = new Array<string | null>(photoMedia.length).fill(null)
       results.forEach(({ i, uri }) => { uris[i] = uri })
       setImageUris(uris)
-    }).catch(() => {})
+    }).catch(() => { })
     return () => { cancelled = true }
   }, [storageKey])
 
@@ -87,13 +87,13 @@ export function EntryCard({ entry, commentPreview, showDate = false, showLocatio
 
   const dateLabel = entry.recorded_at
     ? (() => {
-        const d = new Date(entry.recorded_at)
-        const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()
-        const day     = d.getDate()
-        const month   = d.toLocaleDateString('en-US', { month: 'long' }).toUpperCase()
-        const year    = d.getFullYear()
-        return `${weekday} · ${day} ${month} ${year}`
-      })()
+      const d = new Date(entry.recorded_at)
+      const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toUpperCase()
+      const day = d.getDate()
+      const month = d.toLocaleDateString('en-US', { month: 'long' }).toUpperCase()
+      const year = d.getFullYear()
+      return `${weekday} · ${day} ${month} ${year}`
+    })()
     : ''
 
   // Human-readable accessibility label for the card — must be after dateLabel
@@ -126,7 +126,7 @@ export function EntryCard({ entry, commentPreview, showDate = false, showLocatio
             <Image
               source={imageUris[0] ? { uri: imageUris[0] } : undefined}
               style={styles.compactThumb}
-              contentFit="cover"
+              contentFit="contain"
               transition={200}
             />
             {primaryMedia.type === 'video' && (
@@ -149,16 +149,19 @@ export function EntryCard({ entry, commentPreview, showDate = false, showLocatio
   if (primaryMedia) {
     const isPortrait = primaryMedia.aspect_ratio !== null && primaryMedia.aspect_ratio < 1
     const imageOnRight = index % 2 === 1
+    const portraitImageWidth = isPortrait && primaryMedia.aspect_ratio
+      ? Math.min(260 * primaryMedia.aspect_ratio, screenWidth * 0.5)
+      : screenWidth * 0.42
 
     if (isPortrait) {
       return (
         <TouchableOpacity style={styles.card} onPress={handlePress} activeOpacity={0.92} accessibilityRole="button" accessibilityLabel={cardA11yLabel} accessibilityHint="Opens full entry">
           <View style={[styles.portraitRow, imageOnRight && styles.portraitRowReverse]}>
-            <View style={styles.portraitImageWrap}>
+            <View style={[styles.portraitImageWrap, { width: portraitImageWidth }]}>
               <Image
                 source={imageUris[0] ? { uri: imageUris[0] } : undefined}
-                style={styles.portraitImage}
-                contentFit="cover"
+                style={[styles.portraitImage, { aspectRatio: primaryMedia.aspect_ratio ?? (3 / 4) }]}
+                contentFit="contain"
                 transition={200}
               />
               {primaryMedia.type === 'video' && (
@@ -200,17 +203,20 @@ export function EntryCard({ entry, commentPreview, showDate = false, showLocatio
       )
     }
 
+    const cardAspectRatio = primaryMedia.aspect_ratio ?? (4 / 3)
+    const cardImageHeight = screenWidth / cardAspectRatio
+
     return (
       <View style={styles.card}>
         {/* Image carousel — images are direct children (no TouchableOpacity per image)
             so horizontal swipe is not blocked. A single overlay handles tap. */}
-        <View style={styles.imageWrap}>
+        <View style={[styles.imageWrap, { height: cardImageHeight }]}>
           <ScrollView
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             scrollEnabled={photoMedia.length > 1}
-            style={{ width: screenWidth, height: 240 }}
+            style={{ width: screenWidth, height: cardImageHeight }}
             onMomentumScrollEnd={(e) =>
               setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))
             }
@@ -220,12 +226,12 @@ export function EntryCard({ entry, commentPreview, showDate = false, showLocatio
                 key={m.id}
                 onPress={handlePress}
                 activeOpacity={0.95}
-                style={{ width: screenWidth, height: 240 }}
+                style={{ width: screenWidth, height: cardImageHeight }}
               >
                 <Image
                   source={imageUris[i] ? { uri: imageUris[i] } : undefined}
-                  style={styles.image}
-                  contentFit="cover"
+                  style={[styles.image, { aspectRatio: cardAspectRatio }]}
+                  contentFit="contain"
                   transition={200}
                 />
                 {m.type === 'video' && (
@@ -447,7 +453,7 @@ const styles = StyleSheet.create({
   },
 
   // ── Photo + rule ───────────────────────────────────────────────────────────
-  imageWrap: { position: 'relative', width: '100%', height: 240, overflow: 'hidden' },
+  imageWrap: { position: 'relative', width: '100%', height: 240, overflow: 'hidden', backgroundColor: colors.border },
   image: { width: '100%', height: '100%' },
 
   // ── Portrait (side-by-side) ────────────────────────────────────────────────
@@ -643,6 +649,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     position: 'relative',
     overflow: 'hidden',
+    backgroundColor: colors.border,
   },
   compactThumb: {
     width: 92,

@@ -42,7 +42,7 @@ export default function InviteScreen() {
       setAcceptedJournalId(result?.journal_id ?? null)
       setPendingInviteToken(null)
       if (user) {
-        journalService.getMemberJournals(user.id).then(setMemberJournals).catch(() => {})
+        journalService.getMemberJournals(user.id).then(setMemberJournals).catch(() => { })
       }
       setStatus('success')
     } catch {

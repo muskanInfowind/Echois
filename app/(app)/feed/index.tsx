@@ -22,8 +22,8 @@ import { DetailMember } from '@/components/MemberDetailSheet'
 
 // ─── Feed item types ──────────────────────────────────────────────────────────
 type DateHeaderItem = { type: 'date-header'; dateLabel: string; dateKey: string; hasMedia: boolean; location: string | null }
-type EntryItem      = { type: 'entry'; entry: EntryWithMedia; groupLocation: string | null }
-type FeedItem       = DateHeaderItem | EntryItem
+type EntryItem = { type: 'entry'; entry: EntryWithMedia; groupLocation: string | null }
+type FeedItem = DateHeaderItem | EntryItem
 
 function fmtLocation(raw: string | null | undefined): string | null {
   if (!raw) return null
@@ -83,7 +83,7 @@ const dateStyles = StyleSheet.create({
     paddingTop: 14,
   },
   containerMedia: { paddingBottom: 10 },
-  containerText:  { paddingBottom: 8 },
+  containerText: { paddingBottom: 8 },
   label: {
     fontFamily: fonts.meta,
     fontSize: 10,
@@ -179,7 +179,7 @@ export default function FeedScreen() {
     setLastTab('feed')
     refresh().then(() => {
       listRef.current?.scrollToOffset({ offset: 0, animated: false })
-    }).catch(() => {})
+    }).catch(() => { })
     refreshNotifications()
   }, [journal?.id]))
 
@@ -260,8 +260,8 @@ export default function FeedScreen() {
                     {membersDetailEmailLoading
                       ? <ActivityIndicator size="small" color={colors.inkTertiary} />
                       : <Text style={[membersSheetStyles.detailLabel, !membersDetailEmail && membersSheetStyles.detailLabelDim]}>
-                          {membersDetailEmail ?? 'Unavailable'}
-                        </Text>
+                        {membersDetailEmail ?? 'Unavailable'}
+                      </Text>
                     }
                   </View>
                   <View style={membersSheetStyles.detailRow}>
@@ -309,7 +309,11 @@ export default function FeedScreen() {
                           activeOpacity={0.7}
                         >
                           <View style={[membersSheetStyles.avatar, { backgroundColor: bgColor }]}>
-                            <Text style={membersSheetStyles.avatarInitial}>{initial}</Text>
+                            {m.profiles?.avatar_url ? (
+                              <Image source={{ uri: m.profiles.avatar_url }} style={membersSheetStyles.avatarImage} contentFit="cover" />
+                            ) : (
+                              <Text style={membersSheetStyles.avatarInitial}>{initial}</Text>
+                            )}
                           </View>
                           <Text style={membersSheetStyles.memberName} numberOfLines={1}>{name}</Text>
                           <Text style={membersSheetStyles.memberRole}>{roleLabel}</Text>
@@ -596,6 +600,12 @@ const membersSheetStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   avatarInitial: {
     fontFamily: fonts.uiBold,
