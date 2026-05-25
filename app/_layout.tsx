@@ -113,25 +113,50 @@ export default Sentry.wrap(function RootLayout() {
     const inAuthGroup = segments[0] === '(auth)'
     // auth/callback is handling its own navigation — don't override it
     const inCallbackFlow = segments[0] === 'auth'
+    const inResetPasswordFlow = segments[0] === '(auth)' && segments[1] === 'reset-password'
+
+    console.log('[RootLayout] routing guard:', {
+      segments: segments.join('/'),
+      inAuthGroup,
+      inCallbackFlow,
+      inResetPasswordFlow,
+      hasSession: !!session,
+      hasProfile: !!profile,
+      onboardingComplete: profile?.onboarding_complete,
+    })
+
+    if (inResetPasswordFlow) {
+      console.log('[RootLayout] → on reset-password, standing down')
+      return
+    }
 
     if (!session) {
-      if (!inAuthGroup && !inCallbackFlow) router.replace('/(auth)/landing')
+      if (!inAuthGroup && !inCallbackFlow) {
+        console.log('[RootLayout] → no session, redirecting to landing')
+        router.replace('/(auth)/landing')
+      }
       return
     }
 
     // Session exists but profile failed to load — send to onboarding as safe fallback
     if (!profile) {
-      if (!inAuthGroup && !inCallbackFlow) router.replace('/(auth)/onboarding/questions')
+      if (!inAuthGroup && !inCallbackFlow) {
+        console.log('[RootLayout] → session but no profile, redirecting to onboarding')
+        router.replace('/(auth)/onboarding/questions')
+      }
       return
     }
 
     const onOnboarding = segments[0] === '(auth)' && segments[1] === 'onboarding'
     if (!profile.onboarding_complete && !onOnboarding) {
+      console.log('[RootLayout] → onboarding incomplete, redirecting to questions')
       router.replace('/(auth)/onboarding/questions')
     } else if (profile.onboarding_complete && inAuthGroup) {
       if (pendingInviteToken) {
+        console.log('[RootLayout] → onboarding complete + inAuthGroup, redirecting to invite')
         router.replace({ pathname: '/invite/[token]', params: { token: pendingInviteToken } } as any)
       } else {
+        console.log('[RootLayout] → onboarding complete + inAuthGroup, redirecting to feed')
         router.replace('/(app)/feed')
       }
     }

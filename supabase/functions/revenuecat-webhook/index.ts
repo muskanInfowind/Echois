@@ -45,7 +45,10 @@ serve(async (req) => {
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', userId)
-      if (error) console.error(`[rc-webhook] ${event.type} failed:`, error)
+      if (error) {
+  console.error(`[rc-webhook] ${event.type} failed:`, error)
+  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+}
 
       // On first purchase only, credit the referrer with 30 days of promo Plus
       if (event.type === 'INITIAL_PURCHASE') {
@@ -88,7 +91,10 @@ serve(async (req) => {
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', userId)
-      if (error) console.error('[rc-webhook] TRIAL_STARTED failed:', error)
+      if (error) {
+  console.error('[rc-webhook] TRIAL_STARTED failed:', error)
+  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+}
       break
     }
 
@@ -104,7 +110,10 @@ serve(async (req) => {
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', userId)
-      if (error) console.error(`[rc-webhook] ${event.type} failed:`, error)
+      if (error) {
+  console.error(`[rc-webhook] ${event.type} failed:`, error)
+  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+}
       break
     }
 
@@ -116,7 +125,10 @@ serve(async (req) => {
           updated_at: new Date().toISOString(),
         })
         .eq('user_id', userId)
-      if (error) console.error('[rc-webhook] BILLING_ISSUE failed:', error)
+      if (error) {
+  console.error('[rc-webhook] BILLING_ISSUE failed:', error)
+  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+}
       break
     }
 

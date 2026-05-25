@@ -328,17 +328,30 @@ export const entriesService = {
 
     // Fire-and-forget push to the entry author (skip self-comments — DB trigger handles in-app)
     ;(async () => {
-      const { data: entry } = await supabase.from('entries').select('author_id').eq('id', entryId).single()
-      if (!entry || entry.author_id === authorId) return
-      supabase.functions.invoke('send-push', {
-        body: {
-          user_id: entry.author_id,
-          title: 'New reflection',
-          body: 'Someone added a reflection to your memory.',
-          notification_type: 'comment',
-        },
-      }).catch(() => {})
-    })().catch(() => {})
+      try {
+        const { data: entry } = await supabase.from('entries').select('author_id').eq('id', entryId).single()
+        if (!entry || entry.author_id === authorId) {
+          console.log('[addComment] Push skipped: self-comment or entry not found')
+          return
+        }
+        console.log(`[addComment] Invoking send-push for user ${entry.author_id}...`)
+        const { data: pushResult, error: pushError } = await supabase.functions.invoke('send-push', {
+          body: {
+            user_id: entry.author_id,
+            title: 'New reflection',
+            body: 'Someone added a reflection to your memory.',
+            notification_type: 'comment',
+          },
+        })
+        if (pushError) {
+          console.error('[addComment] send-push invoke error:', pushError)
+        } else {
+          console.log('[addComment] send-push response:', pushResult)
+        }
+      } catch (err) {
+        console.error('[addComment] Error in push notification block:', err)
+      }
+    })()
 
     return data
   },

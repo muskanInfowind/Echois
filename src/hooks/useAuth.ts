@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import * as Notifications from 'expo-notifications'
+import Constants from 'expo-constants'
 import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/auth.store'
 import { useJournalStore } from '@/store/journal.store'
@@ -28,9 +29,11 @@ async function registerPushToken(userId: string) {
   try {
     const { status } = await Notifications.requestPermissionsAsync()
     if (status !== 'granted') return
-    const { data: token } = await Notifications.getExpoPushTokenAsync()
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId
+    const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)
     await authService.savePushToken(userId, token)
-  } catch {
+  } catch (err) {
+    if (__DEV__) console.warn('Push token registration failed:', err)
     // Non-fatal — push token registration failure should not block the app
   }
 }

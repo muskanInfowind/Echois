@@ -3,11 +3,15 @@ import { Profile } from '@/types/database'
 
 export const authService = {
   async signUp(email: string, password: string, displayName: string) {
+    const redirectTo = __DEV__
+      ? 'echois://auth/callback'
+      : 'https://echois.app/auth/callback'
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
         data: { full_name: displayName },
+        emailRedirectTo: redirectTo,
       },
     })
     if (error) throw error
@@ -55,10 +59,14 @@ export const authService = {
   },
 
   async sendPasswordReset(email: string) {
+    const redirectTo = __DEV__
+      ? 'echois://auth/callback?type=recovery'
+      : 'https://echois.app/auth/callback?type=recovery'
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      // https:// so Universal Links opens the app directly from email
+      // https:// so Universal Links opens the app directly from email in production
+      // custom scheme in dev to bypass Universal Link verification
       // app/auth/callback.tsx handles type=recovery → navigates to reset-password
-      redirectTo: 'https://echois.app/auth/callback',
+      redirectTo,
     })
     if (error) throw error
   },
@@ -98,8 +106,7 @@ export const authService = {
   async updateProfile(userId: string, updates: Partial<Profile>) {
     const { data, error } = await supabase
       .from('profiles')
-      .update({ ...updates, updated_at: new Date().toISOString() })
-      .eq('id', userId)
+      .upsert({ id: userId, ...updates, updated_at: new Date().toISOString() } as any)
       .select()
       .single()
     if (error) throw error

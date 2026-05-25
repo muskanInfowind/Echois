@@ -79,6 +79,7 @@ export default function CreateScreen() {
   const drafts = useJournalStore((s) => s.drafts)
   const memberJournals = useMemberJournals()
   const { canUseVoice, canUseTags, canUploadVideo, maxPhotosPerEntry, maxVideosPerEntry, maxEntriesPerMonth, isPlus } = useSubscription()
+  const maxAttachmentsPerEntry = maxPhotosPerEntry + maxVideosPerEntry + (canUseVoice ? 1 : 0)
 
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -367,8 +368,15 @@ export default function CreateScreen() {
       return
     }
     const currentAttachmentCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
-    if (currentAttachmentCount >= 4) {
-      Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+    if (currentAttachmentCount >= maxAttachmentsPerEntry) {
+      if (isPlus) {
+        Alert.alert('Limit Reached', `You can add up to ${maxAttachmentsPerEntry} attachments (5 photos, 2 videos, and 1 voice recording) per entry.`)
+      } else {
+        Alert.alert('Upgrade to Plus', 'Plus members can add up to 5 photos, 2 videos, and 1 voice recording per entry.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
+        ])
+      }
       return
     }
     const result = await ImagePicker.launchCameraAsync({
@@ -405,9 +413,9 @@ export default function CreateScreen() {
       const newPhotoCount = media.filter((m) => !(m as any)._isAudio && m.type !== 'video').length
       if (keepPhotoCount + newPhotoCount >= maxPhotosPerEntry) {
         if (isPlus) {
-          Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+          Alert.alert('Limit Reached', `You can add up to ${maxPhotosPerEntry} photos per entry.`)
         } else {
-          Alert.alert('Upgrade to Plus', 'Plus members can add up to 4 attachments (photos, videos, or voice recordings) per entry.', [
+          Alert.alert('Upgrade to Plus', `Plus members can add up to ${maxPhotosPerEntry} photos per entry.`, [
             { text: 'Not now', style: 'cancel' },
             { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
           ])
@@ -441,8 +449,15 @@ export default function CreateScreen() {
 
   async function pickFromGallery() {
     const currentAttachmentCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
-    if (currentAttachmentCount >= 4) {
-      Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+    if (currentAttachmentCount >= maxAttachmentsPerEntry) {
+      if (isPlus) {
+        Alert.alert('Limit Reached', `You can add up to ${maxAttachmentsPerEntry} attachments (5 photos, 2 videos, and 1 voice recording) per entry.`)
+      } else {
+        Alert.alert('Upgrade to Plus', 'Plus members can add up to 5 photos, 2 videos, and 1 voice recording per entry.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
+        ])
+      }
       return
     }
 
@@ -454,13 +469,13 @@ export default function CreateScreen() {
       existingMedia.filter((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id)).length
     const videoSlots = maxVideosPerEntry - currentVideoCount
 
-    const totalSlots = 4 - currentAttachmentCount
+    const totalSlots = maxAttachmentsPerEntry - currentAttachmentCount
 
     if (photoSlots <= 0 && videoSlots <= 0) {
       if (isPlus) {
-        Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+        Alert.alert('Limit Reached', `You have reached the maximum allowed photos (${maxPhotosPerEntry}) and videos (${maxVideosPerEntry}) for this entry.`)
       } else {
-        Alert.alert('Upgrade to Plus', 'Plus members can add up to 4 attachments (photos, videos, or voice recordings) per entry.', [
+        Alert.alert('Upgrade to Plus', 'Plus members can add up to 5 photos, 2 videos, and 1 voice recording per entry.', [
           { text: 'Not now', style: 'cancel' },
           { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
         ])
@@ -544,8 +559,8 @@ export default function CreateScreen() {
   async function handleMicPress() {
     if (canUseVoice) {
       const currentActiveCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
-      if (currentActiveCount >= 4) {
-        Alert.alert('Limit Reached', 'You can add up to 4 attachments (photos, videos, or voice recordings) per entry.')
+      if (currentActiveCount >= maxAttachmentsPerEntry) {
+        Alert.alert('Limit Reached', `You can add up to ${maxAttachmentsPerEntry} attachments (5 photos, 2 videos, and 1 voice recording) per entry.`)
         return
       }
       const warned = await AsyncStorage.getItem('voice_limit_shown')
