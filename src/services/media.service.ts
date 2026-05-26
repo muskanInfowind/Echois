@@ -150,10 +150,9 @@ export const mediaService = {
    * Only called when the user has photo_analysis_enabled = true.
    */
   async tagPhoto(mediaId: string): Promise<void> {
-    const { error } = await supabase.functions.invoke('tag-photo', {
+    await supabase.functions.invoke('tag-photo', {
       body: { media_id: mediaId },
-    })
-    // Errors are acceptable — this is fire-and-forget AI tagging
+    }).catch(() => {})
   },
 
   async uploadAvatar(userId: string, localUri: string): Promise<string> {

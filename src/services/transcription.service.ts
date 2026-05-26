@@ -7,11 +7,20 @@ export const transcriptionService = {
    * and writes the transcript back to entry_media.transcript.
    */
   async transcribeMedia(mediaId: string): Promise<string> {
+    console.log(`[TranscriptionService] Triggering transcribe for media_id: ${mediaId}`)
     const { data, error } = await supabase.functions.invoke('transcribe', {
       body: { media_id: mediaId },
     })
-    if (error) throw error
-    return data.transcript as string
+    if (error) {
+      console.error('[TranscriptionService] Edge function threw HttpError:', error)
+      throw error
+    }
+    if (data?.error) {
+      console.error('[TranscriptionService] Edge function rejected with reason:', data.error)
+      throw new Error(data.error)
+    }
+    console.log('[TranscriptionService] Edge function success. Transcript:', data?.transcript)
+    return data?.transcript as string
   },
 
   async updateTranscript(mediaId: string, transcript: string): Promise<void> {

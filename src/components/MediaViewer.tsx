@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { View, StyleSheet, Modal, TouchableOpacity, useWindowDimensions } from 'react-native'
+import { View, StyleSheet, Modal, TouchableOpacity, useWindowDimensions, Text, ScrollView } from 'react-native'
 import { Gesture, GestureDetector, ScrollView as GestureScrollView, TouchableOpacity as GestureTouchable } from 'react-native-gesture-handler'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, clamp, runOnJS } from 'react-native-reanimated'
 import { Image } from 'expo-image'
@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { EntryMedia } from '@/types/database'
 import { mediaService } from '@/services/media.service'
 import { VoiceMemoPlayer } from './VoiceMemoPlayer'
+import { colors, fonts } from '@/lib/theme'
 
 interface MediaViewerProps {
   media: EntryMedia[]
@@ -202,6 +203,9 @@ export function MediaViewer({ media, canEdit = false }: MediaViewerProps) {
     .map((m) => signedUrls[m.storage_path])
     .filter(Boolean) as string[]
 
+  const currentPhoto = photos[photoIndex]
+  const aiDescription = currentPhoto?.ai_description
+
   async function closeVideo() {
     await videoRef.current?.unloadAsync().catch(() => {})
     setPlayingVideoUrl(null)
@@ -269,6 +273,16 @@ export function MediaViewer({ media, canEdit = false }: MediaViewerProps) {
         </View>
       )}
 
+      {photos.length > 0 && aiDescription && (
+        <View style={styles.transcriptContainer}>
+          <View style={styles.transcriptReadRow}>
+            <ScrollView style={styles.transcriptScroll} nestedScrollEnabled>
+              <Text style={styles.transcript}>{aiDescription}</Text>
+            </ScrollView>
+          </View>
+        </View>
+      )}
+
       {audioMedia && <VoiceMemoPlayer media={audioMedia} canEdit={canEdit} />}
 
       {lightboxIndex !== null && lightboxUrls.length > 0 && (
@@ -316,6 +330,30 @@ const styles = StyleSheet.create({
   },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
   dotActive: { backgroundColor: '#FFFFFF' },
+
+  transcriptContainer: {
+    width: '100%',
+    backgroundColor: '#1A1A1A',
+    paddingVertical: 22,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  transcriptScroll: {
+    maxHeight: 120,
+  },
+  transcriptReadRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  transcript: {
+    fontFamily: fonts.serif,
+    fontStyle: 'italic',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.55)',
+    lineHeight: 20,
+    paddingHorizontal: 8,
+  },
 
   // Lightbox
   lightboxBg: { flex: 1, backgroundColor: '#000' },

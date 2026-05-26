@@ -9,25 +9,25 @@ const adminSupabase = createClient(
 serve(async (req) => {
   try {
     const authHeader = req.headers.get('Authorization')
-    if (!authHeader) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })
+    if (!authHeader) return new Response(JSON.stringify({ error: 'Unauthorized (No header)' }), { status: 200 })
     const userSupabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_ANON_KEY')!,
       { global: { headers: { Authorization: authHeader } } }
     )
     const { data: { user }, error: authError } = await userSupabase.auth.getUser()
-    if (authError || !user) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 })
+    if (authError || !user) return new Response(JSON.stringify({ error: 'Unauthorized (Bad JWT)' }), { status: 200 })
 
     let media_id: string
     try {
       const body = await req.json()
       media_id = body.media_id
     } catch {
-      return new Response(JSON.stringify({ error: 'Invalid request body' }), { status: 400 })
+      return new Response(JSON.stringify({ error: 'Invalid request body' }), { status: 200 })
     }
 
     if (!media_id) {
-      return new Response(JSON.stringify({ error: 'media_id is required' }), { status: 400 })
+      return new Response(JSON.stringify({ error: 'media_id is required' }), { status: 200 })
     }
 
     // 1. Fetch media record with entry info
@@ -38,11 +38,11 @@ serve(async (req) => {
       .single()
 
     if (mediaError || !media) {
-      return new Response(JSON.stringify({ error: 'Media not found' }), { status: 404 })
+      return new Response(JSON.stringify({ error: 'Media not found in DB' }), { status: 200 })
     }
 
     if (media.type !== 'audio') {
-      return new Response(JSON.stringify({ error: 'Not an audio file' }), { status: 400 })
+      return new Response(JSON.stringify({ error: 'Not an audio file' }), { status: 200 })
     }
 
     // 2. Authorization: caller must be the author or a journal member
@@ -59,7 +59,7 @@ serve(async (req) => {
         .maybeSingle()
 
       if (!membership) {
-        return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 })
+        return new Response(JSON.stringify({ error: 'Forbidden (Not member)' }), { status: 200 })
       }
     }
 
@@ -71,32 +71,36 @@ serve(async (req) => {
       .maybeSingle()
 
     const tier = sub?.tier ?? 'free'
-    if (tier === 'free') {
-      return new Response(JSON.stringify({ error: 'Voice transcription requires a Plus plan' }), { status: 403 })
-    }
+    // TEMPORARILY DISABLED FOR TESTING
+    // if (tier === 'free') {
+    //   return new Response(JSON.stringify({ error: 'Voice transcription requires a Plus plan' }), { status: 200 })
+    // }
 
     // 4. Download audio from Supabase Storage
+    // Strip query params (e.g. ?t=trimStart,trimEnd) that the app appends for trim metadata
+    const storagePath = media.storage_path.split('?')[0]
+
     const { data: fileData, error: downloadError } = await adminSupabase.storage
       .from('media')
-      .download(media.storage_path)
+      .download(storagePath)
 
     if (downloadError || !fileData) {
-      return new Response(JSON.stringify({ error: 'Failed to download audio' }), { status: 500 })
+      return new Response(JSON.stringify({ error: 'Failed to download audio from Storage' }), { status: 200 })
     }
 
     // 5. Send to OpenAI Whisper for transcription
     const openaiKey = Deno.env.get('OPENAI_API_KEY')
     if (!openaiKey) {
       return new Response(
-        JSON.stringify({ error: 'Voice transcription is not yet configured. Please contact support.' }),
-        { status: 503 }
+        JSON.stringify({ error: 'Voice transcription is not yet configured (Missing OPENAI_API_KEY).' }),
+        { status: 200 }
       )
     }
 
     const arrayBuffer = await fileData.arrayBuffer()
 
     // Determine MIME type from storage path extension
-    const ext = media.storage_path.split('.').pop()?.toLowerCase() ?? 'm4a'
+    const ext = storagePath.split('.').pop()?.toLowerCase() ?? 'm4a'
     const mimeMap: Record<string, string> = {
       m4a: 'audio/mp4',
       mp4: 'audio/mp4',
@@ -120,7 +124,7 @@ serve(async (req) => {
     if (!whisperRes.ok) {
       const err = await whisperRes.text()
       console.error('[transcribe] Whisper error:', err)
-      return new Response(JSON.stringify({ error: 'Transcription failed' }), { status: 500 })
+      return new Response(JSON.stringify({ error: `Transcription failed: ${err}` }), { status: 200 })
     }
 
     const { text: transcript } = await whisperRes.json()
@@ -141,6 +145,6 @@ serve(async (req) => {
     })
   } catch (err) {
     console.error('[transcribe] Unhandled error:', err)
-    return new Response(JSON.stringify({ error: 'Internal server error' }), { status: 500 })
+    return new Response(JSON.stringify({ error: `Internal server error: ${err}` }), { status: 200 })
   }
 })

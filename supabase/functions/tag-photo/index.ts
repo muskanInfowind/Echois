@@ -44,9 +44,12 @@ serve(async (req) => {
     }
 
     // 2. Get a short-lived signed URL for the photo
+    // Strip query params (e.g. ?t=trimStart,trimEnd) that the app may append
+    const storagePath = media.storage_path.split('?')[0]
+
     const { data: signedData, error: signedError } = await adminSupabase.storage
       .from('media')
-      .createSignedUrl(media.storage_path, 180) // 3 min: covers download + Claude call
+      .createSignedUrl(storagePath, 180) // 3 min: covers download + Claude call
 
     if (signedError || !signedData) {
       return new Response(JSON.stringify({ error: 'Could not sign URL' }), { status: 500 })

@@ -704,7 +704,7 @@ export default function CreateScreen() {
               ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
               : path
             const attached = await mediaService.attachMedia(params.entryId, dbPath, 'audio', keepCount + i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => { })
+            transcriptionService.transcribeMedia(attached.id).catch(err => console.error('[CreateEntry] transcribeMedia failed:', err))
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, params.entryId, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -741,7 +741,7 @@ export default function CreateScreen() {
               ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
               : path
             const attached = await mediaService.attachMedia(entry.id, dbPath, 'audio', i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => { })
+            transcriptionService.transcribeMedia(attached.id).catch(err => console.error('[CreateEntry] transcribeMedia failed:', err))
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, entry.id, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -962,7 +962,7 @@ export default function CreateScreen() {
               ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
               : path
             const attached = await mediaService.attachMedia(activeDraftId, dbPath, 'audio', keepCount + i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => { })
+            transcriptionService.transcribeMedia(attached.id).catch(err => console.error('[CreateEntry] transcribeMedia failed:', err))
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, activeDraftId, m.thumbnailUri, 'photo', 'image/jpeg')
@@ -1000,7 +1000,7 @@ export default function CreateScreen() {
               ? `${path}?t=${m.trimStartMs},${m.trimEndMs}`
               : path
             const attached = await mediaService.attachMedia(entry.id, dbPath, 'audio', i, Math.round(m.durationMs / 1000))
-            transcriptionService.transcribeMedia(attached.id).catch(() => { })
+            transcriptionService.transcribeMedia(attached.id).catch(err => console.error('[CreateEntry] transcribeMedia failed:', err))
           } else if (m.type === 'video') {
             const compressed = await mediaService.compressVideo(m.uri)
             const thumbPath = await mediaService.uploadFile(journal.id, entry.id, m.thumbnailUri, 'photo', 'image/jpeg')
