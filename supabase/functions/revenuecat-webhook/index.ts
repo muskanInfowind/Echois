@@ -10,9 +10,28 @@ serve(async (req) => {
   // Verify RevenueCat webhook auth token
   const authHeader = req.headers.get('Authorization')
   const expectedToken = Deno.env.get('REVENUECAT_WEBHOOK_AUTH_TOKEN')
-  if (!expectedToken || authHeader !== `Bearer ${expectedToken}`) {
+
+  console.log(`[rc-webhook] Auth checking...`);
+  console.log(`[rc-webhook] Received Authorization header: "${authHeader}"`);
+  console.log(`[rc-webhook] Expected REVENUECAT_WEBHOOK_AUTH_TOKEN: "${expectedToken}"`);
+
+  if (!expectedToken) {
+    console.error(`❌ [rc-webhook] REVENUECAT_WEBHOOK_AUTH_TOKEN environment variable is NOT set in Supabase secrets.`);
+    return new Response('Unauthorized - Server Misconfigured', { status: 401 })
+  }
+
+  // Support direct token match, "Bearer <token>" match, and strip out Deno/RevenueCat auto-prefix formatting mismatches
+  const cleanHeader = authHeader ? authHeader.trim().replace(/^Bearer\s+/i, '') : ''
+  const cleanExpected = expectedToken.trim().replace(/^Bearer\s+/i, '')
+
+  const isAuthorized = cleanHeader === cleanExpected;
+
+  if (!isAuthorized) {
+    console.error(`❌ [rc-webhook] Token mismatch! Received "${authHeader}" but expected "${expectedToken}" or "Bearer ${expectedToken}"`);
     return new Response('Unauthorized', { status: 401 })
   }
+
+  console.log(`✅ [rc-webhook] Authorization check passed successfully!`);
 
   let body: { event: Record<string, any> }
   try {
@@ -46,9 +65,9 @@ serve(async (req) => {
         })
         .eq('user_id', userId)
       if (error) {
-  console.error(`[rc-webhook] ${event.type} failed:`, error)
-  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
-}
+        console.error(`[rc-webhook] ${event.type} failed:`, error)
+        return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+      }
 
       // On first purchase only, credit the referrer with 30 days of promo Plus
       if (event.type === 'INITIAL_PURCHASE') {
@@ -92,9 +111,9 @@ serve(async (req) => {
         })
         .eq('user_id', userId)
       if (error) {
-  console.error('[rc-webhook] TRIAL_STARTED failed:', error)
-  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
-}
+        console.error('[rc-webhook] TRIAL_STARTED failed:', error)
+        return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+      }
       break
     }
 
@@ -111,9 +130,9 @@ serve(async (req) => {
         })
         .eq('user_id', userId)
       if (error) {
-  console.error(`[rc-webhook] ${event.type} failed:`, error)
-  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
-}
+        console.error(`[rc-webhook] ${event.type} failed:`, error)
+        return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+      }
       break
     }
 
@@ -126,9 +145,9 @@ serve(async (req) => {
         })
         .eq('user_id', userId)
       if (error) {
-  console.error('[rc-webhook] BILLING_ISSUE failed:', error)
-  return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
-}
+        console.error('[rc-webhook] BILLING_ISSUE failed:', error)
+        return new Response(JSON.stringify({ error: error.message || 'Supabase update error' }), { status: 500, headers: { 'Content-Type': 'application/json' } })
+      }
       break
     }
 

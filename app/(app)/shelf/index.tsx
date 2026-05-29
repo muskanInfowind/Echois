@@ -590,7 +590,7 @@ export default function ShelfScreen() {
         onRequestClose={() => setRenaming(null)}
       >
         <Pressable style={renameStyles.backdrop} onPress={() => setRenaming(null)}>
-          <Pressable style={renameStyles.sheet} onStartShouldSetResponder={() => true}>
+          <Pressable style={renameStyles.sheet} onPress={(e) => e.stopPropagation()}>
             <Text style={renameStyles.title}>Name this quarter.</Text>
             <Text style={renameStyles.sub}>
               Give Q{renaming?.quarter} {renaming?.year} a personal title, like "Summer in Italy."

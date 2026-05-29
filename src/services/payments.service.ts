@@ -11,9 +11,14 @@ export const paymentsService = {
     if (isExpoGo) {
       throw new Error('Purchases are not available in Expo Go. Please use a development build.')
     }
-    const { customerInfo } = await Purchases.purchasePackage(pkg)
-    const isPlus = !!customerInfo.entitlements.active['plus']
-    return { isPlus, customerInfo }
+    try {
+      const { customerInfo } = await Purchases.purchasePackage(pkg)
+      const isPlus = !!(customerInfo.entitlements.active['plus'] || customerInfo.entitlements.active['Echois Plus'])
+      return { isPlus, customerInfo }
+    } catch (err: any) {
+      console.error("[paymentsService] Purchases.purchasePackage threw an error:", err)
+      throw err
+    }
   },
 
   async restorePurchases() {

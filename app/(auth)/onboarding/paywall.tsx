@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native'
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, ScrollView } from 'react-native'
 import { Image } from 'expo-image'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -39,6 +39,7 @@ export default function PaywallScreen() {
   const [monthlyPkg, setMonthlyPkg] = useState<PurchasesPackage | null>(null)
   const [annualPkg, setAnnualPkg] = useState<PurchasesPackage | null>(null)
   const [loadingOfferings, setLoadingOfferings] = useState(true)
+  const [offeringsError, setOfferingsError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
   const [showPromoInput, setShowPromoInput] = useState(false)
@@ -57,16 +58,25 @@ export default function PaywallScreen() {
 
       paymentsService.getOfferings()
         .then((offerings) => {
+          console.log('[Paywall] Offerings loaded:', JSON.stringify(offerings?.current?.identifier))
           const offering = isBeta && (offerings?.all as any)?.['beta_plus']
             ? (offerings!.all as any)['beta_plus']
             : offerings?.current
           const pkgs = offering?.availablePackages ?? []
+          console.log('[Paywall] Available packages:', pkgs.map((p: any) => p.packageType).join(', ') || 'NONE')
           for (const pkg of pkgs) {
             if (pkg.packageType === 'MONTHLY') setMonthlyPkg(pkg)
             if (pkg.packageType === 'ANNUAL') setAnnualPkg(pkg)
           }
+          if (pkgs.length === 0) {
+            setOfferingsError('No packages available. Check RevenueCat dashboard configuration.')
+          }
         })
-        .catch(() => {})
+        .catch((err) => {
+          const msg = err?.message || String(err)
+          console.error('[Paywall] getOfferings error:', msg)
+          setOfferingsError(msg)
+        })
         .finally(() => setLoadingOfferings(false))
     }
     loadOfferings()
@@ -126,8 +136,13 @@ export default function PaywallScreen() {
   const features = selectedTab === 'plus' ? PLUS_FEATURES : FREE_FEATURES
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.content}>
+    <SafeAreaView style={styles.container} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.content}>
 
         <View style={styles.header}>
           <Text style={styles.title}>Craft your narrative.</Text>
@@ -171,6 +186,8 @@ export default function PaywallScreen() {
           {selectedTab === 'plus' && (
             loadingOfferings ? (
               <ActivityIndicator size="small" color={colors.inkTertiary} />
+            ) : offeringsError ? (
+              <Text style={styles.offeringsErrorText}>⚠️ {offeringsError}</Text>
             ) : (
               <View style={styles.billingToggle}>
                 <TouchableOpacity
@@ -267,17 +284,21 @@ export default function PaywallScreen() {
           )}
         </View>
 
-      </View>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   )
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg },
+  scrollContent: {
+    flexGrow: 1,
+  },
   content: {
     flex: 1,
     paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xxl,
+    paddingVertical: spacing.xl,
     gap: spacing.lg,
     justifyContent: 'space-between',
   },
@@ -327,7 +348,6 @@ const styles = StyleSheet.create({
 
   // Detail card
   card: {
-    flex: 1,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
@@ -492,6 +512,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.error,
     textAlign: 'center',
+  },
+  offeringsErrorText: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.error,
+    textAlign: 'center',
+    paddingHorizontal: 8,
   },
   promoSuccess: {
     fontFamily: fonts.uiBold,

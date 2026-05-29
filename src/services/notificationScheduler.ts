@@ -10,6 +10,8 @@ const DAILY_PROMPTS = [
   "Even one sentence. What do you want to keep about today?",
   "Share your day. A photo, a note, whatever feels right.",
   "A small moment is still a memory. Write something today.",
+  "What's one thing you want to remember about today?",
+  "The little moments count too. Document them."
 ]
 
 function todayPrompt(): string {
@@ -22,7 +24,7 @@ export const notificationScheduler = {
     if (Platform.OS === 'web' || isExpoGo) return
 
     // Always cancel existing reminder before rescheduling
-    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {})
+    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => { })
 
     if (!freq || freq === 'none') return
 
@@ -63,6 +65,6 @@ export const notificationScheduler = {
 
   async cancelReminders() {
     if (isExpoGo) return
-    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {})
+    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => { })
   },
 }

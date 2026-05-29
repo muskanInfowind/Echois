@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, Switch, Alert,
 } from 'react-native'
@@ -35,6 +35,15 @@ export default function NotificationsScreen() {
   const [notifyComments, setNotifyComments] = useState(
     profile?.notify_comments ?? true
   )
+
+  useEffect(() => {
+    if (profile) {
+      setReminderFreq((profile.reminder_freq as ReminderFreq) ?? 'none')
+      setSharingUpdates((profile as any).notify_sharing_updates ?? false)
+      setOnThisDay((profile as any).notify_on_this_day ?? false)
+      setNotifyComments(profile.notify_comments ?? true)
+    }
+  }, [profile])
 
   async function updateFreq(freq: ReminderFreq) {
     setReminderFreq(freq)

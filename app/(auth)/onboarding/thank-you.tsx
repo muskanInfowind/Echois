@@ -22,7 +22,7 @@ export default function OnboardingThankYouScreen() {
         <View style={styles.actions}>
           <Button
             label="Continue"
-            onPress={() => router.push('/(auth)/onboarding/permissions' as any)}
+            onPress={() => router.push('/(auth)/onboarding/paywall' as any)}
           />
           <TouchableOpacity onPress={() => router.replace('/(auth)/onboarding/questions' as any)}>
             <Text style={styles.backLink}>Go back to questions</Text>

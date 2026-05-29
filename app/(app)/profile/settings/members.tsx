@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   TextInput, Alert, ActivityIndicator, Animated, PanResponder,
+  KeyboardAvoidingView, Platform
 } from 'react-native'
 import { Image } from 'expo-image'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -445,7 +446,7 @@ export default function MembersScreen() {
   }, [journalIdParam])
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.nav}>
         <TouchableOpacity onPress={() => from === 'feed' ? router.navigate('/(app)/feed' as any) : router.back()} hitSlop={12} activeOpacity={0.7}>
           <Ionicons name="chevron-back" size={22} color={colors.ink} />
@@ -478,400 +479,407 @@ export default function MembersScreen() {
         </View>
       )}
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}
       >
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
 
-        {/* ── Co-Authors tab (Plus only) ─────────────────────────────────── */}
-        {isPlus && activeTab === 'co-authors' && (
-          <>
-            {/* Focused invite-only view when arriving from a specific journal */}
-            {/* Received co-author invites — always shown when present */}
-            {receivedInvites.filter((i) => i.role === 'co_author').length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>Pending Invitations</Text>
-                <View style={styles.memberList}>
-                  {receivedInvites.filter((i) => i.role === 'co_author').map((invite, idx, arr) => {
-                    const name = invite.inviter?.display_name ?? 'Someone'
-                    const initial = name.charAt(0).toUpperCase()
-                    const color = avatarColor(invite.invited_by)
-                    const isActing = actingOnInviteId === invite.id
-                    const journalName = invite.journal?.name
-                    const inviteText = journalName
-                      ? `${name} invited you as a co-author in ${journalName}.`
-                      : `${name} invited you as a co-author.`
-                    return (
-                      <View key={invite.id} style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}>
-                        <View style={[styles.avatar, { backgroundColor: color }]}>
-                          <Text style={styles.avatarInitial}>{initial}</Text>
+          {/* ── Co-Authors tab (Plus only) ─────────────────────────────────── */}
+          {isPlus && activeTab === 'co-authors' && (
+            <>
+              {/* Focused invite-only view when arriving from a specific journal */}
+              {/* Received co-author invites — always shown when present */}
+              {receivedInvites.filter((i) => i.role === 'co_author').length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionLabel}>Pending Invitations</Text>
+                  <View style={styles.memberList}>
+                    {receivedInvites.filter((i) => i.role === 'co_author').map((invite, idx, arr) => {
+                      const name = invite.inviter?.display_name ?? 'Someone'
+                      const initial = name.charAt(0).toUpperCase()
+                      const color = avatarColor(invite.invited_by)
+                      const isActing = actingOnInviteId === invite.id
+                      const journalName = invite.journal?.name
+                      const inviteText = journalName
+                        ? `${name} invited you as a co-author in ${journalName}.`
+                        : `${name} invited you as a co-author.`
+                      return (
+                        <View key={invite.id} style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}>
+                          <View style={[styles.avatar, { backgroundColor: color }]}>
+                            <Text style={styles.avatarInitial}>{initial}</Text>
+                          </View>
+                          <View style={styles.memberInfo}>
+                            <Text style={styles.memberName}>{inviteText}</Text>
+                          </View>
+                          <View style={styles.pendingActions}>
+                            {isActing ? (
+                              <ActivityIndicator size="small" color={colors.inkTertiary} />
+                            ) : (
+                              <>
+                                <TouchableOpacity onPress={() => acceptReceivedInvite(invite)} hitSlop={8} activeOpacity={0.7}>
+                                  <Text style={styles.actionLink}>Accept</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={() => declineReceivedInvite(invite.id)} hitSlop={8} activeOpacity={0.7}>
+                                  <Text style={[styles.actionLink, styles.actionLinkDestructive]}>Decline</Text>
+                                </TouchableOpacity>
+                              </>
+                            )}
+                          </View>
                         </View>
-                        <View style={styles.memberInfo}>
-                          <Text style={styles.memberName}>{inviteText}</Text>
-                        </View>
-                        <View style={styles.pendingActions}>
-                          {isActing ? (
-                            <ActivityIndicator size="small" color={colors.inkTertiary} />
-                          ) : (
-                            <>
-                              <TouchableOpacity onPress={() => acceptReceivedInvite(invite)} hitSlop={8} activeOpacity={0.7}>
-                                <Text style={styles.actionLink}>Accept</Text>
-                              </TouchableOpacity>
-                              <TouchableOpacity onPress={() => declineReceivedInvite(invite.id)} hitSlop={8} activeOpacity={0.7}>
-                                <Text style={[styles.actionLink, styles.actionLinkDestructive]}>Decline</Text>
-                              </TouchableOpacity>
-                            </>
-                          )}
-                        </View>
-                      </View>
-                    )
-                  })}
-                </View>
-              </View>
-            )}
-
-            {journalIdParam ? (
-              <View style={styles.inviteBlock}>
-                <Text style={styles.sectionLabel}>
-                  {ownedJournals.find((j) => j.id === journalIdParam)?.name
-                    ? `Invite to ${ownedJournals.find((j) => j.id === journalIdParam)!.name}`
-                    : 'Invite a Co-Author'}
-                </Text>
-                <TextInput
-                  style={styles.input}
-                  value={coAuthorEmail}
-                  onChangeText={setCoAuthorEmail}
-                  placeholder="Email address"
-                  placeholderTextColor={colors.inkTertiary}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoFocus
-                  returnKeyType="send"
-                  onSubmitEditing={sendCoAuthorInvite}
-                />
-                <TouchableOpacity
-                  style={[styles.sendBtn, (!coAuthorEmail.trim() || isSendingCoAuthor) && styles.sendBtnDisabled]}
-                  onPress={sendCoAuthorInvite}
-                  disabled={!coAuthorEmail.trim() || isSendingCoAuthor}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.sendBtnLabel}>{isSendingCoAuthor ? 'Sending…' : 'Send Invite.'}</Text>
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <>
-                {ownedJournals.length === 0 && joinedJournals.length > 0 ? (
-                  /* ── Co-author view: user is a member, not an owner ── */
-                  <JoinedJournalsList
-                    journals={joinedJournals}
-                    expandedJournalId={expandedJournalId}
-                    members={joinedJournalMembers}
-                    isLoading={isLoadingJoinedMembers}
-                    onToggle={toggleJournalMembers}
-                    onMemberTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null })}
-                  />
-                ) : ownedJournals.length === 0 ? (
-                  /* ── Empty: no journals at all ── */
-                  <View style={styles.emptyState}>
-                    <View style={styles.emptyRule} />
-                    <Text style={styles.emptyHeadline}>No shared journals yet.</Text>
-                    <Text style={styles.emptySub}>You can create your own shared journal, or ask a co-author to invite you to theirs.</Text>
+                      )
+                    })}
                   </View>
-                ) : (
-                  /* ── Owner view ── */
-                  <>
-                    {/* Journals I've joined — shown first when present */}
-                    {joinedJournals.length > 0 && (
-                      <JoinedJournalsList
-                        journals={joinedJournals}
-                        expandedJournalId={expandedJournalId}
-                        members={joinedJournalMembers}
-                        isLoading={isLoadingJoinedMembers}
-                        onToggle={toggleJournalMembers}
-                        onMemberTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null })}
-                      />
-                    )}
+                </View>
+              )}
 
-                    {/* Journal selector — only shown when owner has multiple journals */}
-                    {ownedJournals.length > 1 && (
-                      <View style={styles.journalSelectorRow}>
-                        {ownedJournals.map((j) => (
-                          <TouchableOpacity
-                            key={j.id}
-                            style={[styles.journalSelectorPill, selectedJournalId === j.id && styles.journalSelectorPillActive]}
-                            onPress={() => setSelectedJournalId(j.id)}
-                            activeOpacity={0.7}
-                          >
-                            <Text style={[styles.journalSelectorLabel, selectedJournalId === j.id && styles.journalSelectorLabelActive]}>
-                              {j.name}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    )}
-
-                    {/* Invited co-authors */}
-                    <View style={styles.section}>
-                      <Text style={styles.sectionLabel}>Invited Co-Authors</Text>
-                      {isLoadingCoAuthors ? (
-                        <View style={styles.loadingRow}><ActivityIndicator size="small" color={colors.inkTertiary} /></View>
-                      ) : coAuthors.length === 0 && pendingCoAuthorInvites.length === 0 ? (
-                        <View style={styles.emptyState}>
-                          <View style={styles.emptyRule} />
-                          <Text style={styles.emptyHeadline}>No co-authors yet.</Text>
-                          <Text style={styles.emptySub}>Invite someone to write entries together.</Text>
-                        </View>
-                      ) : (
-                        <MemberList
-                          members={coAuthors}
-                          pendingInvites={pendingCoAuthorInvites}
-                          onRemove={confirmRemoveCoAuthor}
-                          onResend={resendCoAuthorInvite}
-                          onCancelInvite={confirmCancelCoAuthorInvite}
-                          onConnect={inviteCoAuthorAsConnection}
-                          alreadyConnectedIds={new Set(connections.map((c) => c.user_id))}
-                          pendingConnectionIds={sentConnectionInviteUserIds}
-                          connectingUserId={connectingUserId}
-                          onTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null, isAlsoConnection: connections.some((c) => c.user_id === m.user_id) })}
+              {journalIdParam ? (
+                <View style={styles.inviteBlock}>
+                  <Text style={styles.sectionLabel}>
+                    {ownedJournals.find((j) => j.id === journalIdParam)?.name
+                      ? `Invite to ${ownedJournals.find((j) => j.id === journalIdParam)!.name}`
+                      : 'Invite a Co-Author'}
+                  </Text>
+                  <TextInput
+                    style={styles.input}
+                    value={coAuthorEmail}
+                    onChangeText={setCoAuthorEmail}
+                    placeholder="Email address"
+                    placeholderTextColor={colors.inkTertiary}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoFocus
+                    returnKeyType="send"
+                    onSubmitEditing={sendCoAuthorInvite}
+                  />
+                  <TouchableOpacity
+                    style={[styles.sendBtn, (!coAuthorEmail.trim() || isSendingCoAuthor) && styles.sendBtnDisabled]}
+                    onPress={sendCoAuthorInvite}
+                    disabled={!coAuthorEmail.trim() || isSendingCoAuthor}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.sendBtnLabel}>{isSendingCoAuthor ? 'Sending…' : 'Send Invite.'}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <>
+                  {ownedJournals.length === 0 && joinedJournals.length > 0 ? (
+                    /* ── Co-author view: user is a member, not an owner ── */
+                    <JoinedJournalsList
+                      journals={joinedJournals}
+                      expandedJournalId={expandedJournalId}
+                      members={joinedJournalMembers}
+                      isLoading={isLoadingJoinedMembers}
+                      onToggle={toggleJournalMembers}
+                      onMemberTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null })}
+                    />
+                  ) : ownedJournals.length === 0 ? (
+                    /* ── Empty: no journals at all ── */
+                    <View style={styles.emptyState}>
+                      <View style={styles.emptyRule} />
+                      <Text style={styles.emptyHeadline}>No shared journals yet.</Text>
+                      <Text style={styles.emptySub}>You can create your own shared journal, or ask a co-author to invite you to theirs.</Text>
+                    </View>
+                  ) : (
+                    /* ── Owner view ── */
+                    <>
+                      {/* Journals I've joined — shown first when present */}
+                      {joinedJournals.length > 0 && (
+                        <JoinedJournalsList
+                          journals={joinedJournals}
+                          expandedJournalId={expandedJournalId}
+                          members={joinedJournalMembers}
+                          isLoading={isLoadingJoinedMembers}
+                          onToggle={toggleJournalMembers}
+                          onMemberTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null })}
                         />
                       )}
-                    </View>
 
-                    {/* Invite form — journal picker + email, revealed on button tap */}
-                    {showCoAuthorInvite ? (
-                      <View style={styles.inviteBlock}>
-                        <View style={styles.inviteHeader}>
-                          <Text style={styles.sectionLabel}>Invite a Co-Author</Text>
-                          <TouchableOpacity onPress={() => { setShowCoAuthorInvite(false); setCoAuthorEmail(''); setSelectedJournalIds([]) }} hitSlop={10} activeOpacity={0.7}>
-                            <Text style={styles.closeBtn}>✕</Text>
+                      {/* Journal selector — only shown when owner has multiple journals */}
+                      {ownedJournals.length > 1 && (
+                        <View style={styles.journalSelectorRow}>
+                          {ownedJournals.map((j) => (
+                            <TouchableOpacity
+                              key={j.id}
+                              style={[styles.journalSelectorPill, selectedJournalId === j.id && styles.journalSelectorPillActive]}
+                              onPress={() => setSelectedJournalId(j.id)}
+                              activeOpacity={0.7}
+                            >
+                              <Text style={[styles.journalSelectorLabel, selectedJournalId === j.id && styles.journalSelectorLabelActive]}>
+                                {j.name}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+
+                      {/* Invited co-authors */}
+                      <View style={styles.section}>
+                        <Text style={styles.sectionLabel}>Invited Co-Authors</Text>
+                        {isLoadingCoAuthors ? (
+                          <View style={styles.loadingRow}><ActivityIndicator size="small" color={colors.inkTertiary} /></View>
+                        ) : coAuthors.length === 0 && pendingCoAuthorInvites.length === 0 ? (
+                          <View style={styles.emptyState}>
+                            <View style={styles.emptyRule} />
+                            <Text style={styles.emptyHeadline}>No co-authors yet.</Text>
+                            <Text style={styles.emptySub}>Invite someone to write entries together.</Text>
+                          </View>
+                        ) : (
+                          <MemberList
+                            members={coAuthors}
+                            pendingInvites={pendingCoAuthorInvites}
+                            onRemove={confirmRemoveCoAuthor}
+                            onResend={resendCoAuthorInvite}
+                            onCancelInvite={confirmCancelCoAuthorInvite}
+                            onConnect={inviteCoAuthorAsConnection}
+                            alreadyConnectedIds={new Set(connections.map((c) => c.user_id))}
+                            pendingConnectionIds={sentConnectionInviteUserIds}
+                            connectingUserId={connectingUserId}
+                            onTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null, isAlsoConnection: connections.some((c) => c.user_id === m.user_id) })}
+                          />
+                        )}
+                      </View>
+
+                      {/* Invite form — journal picker + email, revealed on button tap */}
+                      {showCoAuthorInvite ? (
+                        <View style={styles.inviteBlock}>
+                          <View style={styles.inviteHeader}>
+                            <Text style={styles.sectionLabel}>Invite a Co-Author</Text>
+                            <TouchableOpacity onPress={() => { setShowCoAuthorInvite(false); setCoAuthorEmail(''); setSelectedJournalIds([]) }} hitSlop={10} activeOpacity={0.7}>
+                              <Text style={styles.closeBtn}>✕</Text>
+                            </TouchableOpacity>
+                          </View>
+
+                          {/* Journal picker — inside the form */}
+                          <View style={styles.journalCheckList}>
+                            {ownedJournals.map((j, i) => {
+                              const checked = selectedJournalIds.includes(j.id) || (!selectedJournalIds.length && j.id === selectedJournalId)
+                              return (
+                                <TouchableOpacity
+                                  key={j.id}
+                                  style={[styles.journalCheckRow, i < ownedJournals.length - 1 && styles.journalCheckRowBorder]}
+                                  onPress={() => {
+                                    setSelectedJournalIds((prev) =>
+                                      prev.includes(j.id) ? prev.filter((id) => id !== j.id) : [...prev, j.id]
+                                    )
+                                    setSelectedJournalId(j.id)
+                                  }}
+                                  activeOpacity={0.7}
+                                >
+                                  <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
+                                    {checked && <Text style={styles.checkmark}>✓</Text>}
+                                  </View>
+                                  <Text style={styles.journalCheckLabel}>{j.name}</Text>
+                                </TouchableOpacity>
+                              )
+                            })}
+                          </View>
+
+                          <TextInput
+                            style={styles.input}
+                            value={coAuthorEmail}
+                            onChangeText={setCoAuthorEmail}
+                            placeholder="Email address"
+                            placeholderTextColor={colors.inkTertiary}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
+                            autoFocus
+                            returnKeyType="send"
+                            onSubmitEditing={sendCoAuthorInvite}
+                          />
+                          <TouchableOpacity
+                            style={[styles.sendBtn, (!coAuthorEmail.trim() || isSendingCoAuthor) && styles.sendBtnDisabled]}
+                            onPress={sendCoAuthorInvite}
+                            disabled={!coAuthorEmail.trim() || isSendingCoAuthor}
+                            activeOpacity={0.85}
+                          >
+                            <Text style={styles.sendBtnLabel}>{isSendingCoAuthor ? 'Sending…' : 'Send Invite.'}</Text>
                           </TouchableOpacity>
                         </View>
+                      ) : (
+                        <TouchableOpacity style={styles.addBtn} onPress={() => setShowCoAuthorInvite(true)} activeOpacity={0.85}>
+                          <Text style={styles.addBtnLabel}>Invite a Co-Author.</Text>
+                        </TouchableOpacity>
+                      )}
 
-                        {/* Journal picker — inside the form */}
-                        <View style={styles.journalCheckList}>
-                          {ownedJournals.map((j, i) => {
-                            const checked = selectedJournalIds.includes(j.id) || (!selectedJournalIds.length && j.id === selectedJournalId)
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {/* ── Connections tab ───────────────────────────────────────────── */}
+          {(!isPlus || activeTab === 'connections') && (
+            <>
+              {/* Received connection invites */}
+              {receivedInvites.filter((i) => i.role === 'connection').length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionLabel}>Pending Invitations</Text>
+                  <View style={styles.memberList}>
+                    {receivedInvites.filter((i) => i.role === 'connection').map((invite, idx, arr) => {
+                      const name = invite.inviter?.display_name ?? 'Someone'
+                      const initial = name.charAt(0).toUpperCase()
+                      const color = avatarColor(invite.invited_by)
+                      return (
+                        <View key={invite.id} style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}>
+                          <View style={[styles.avatar, { backgroundColor: color }]}>
+                            <Text style={styles.avatarInitial}>{initial}</Text>
+                          </View>
+                          <View style={styles.memberInfo}>
+                            <Text style={styles.memberName}>{name} invited you to connect.</Text>
+                          </View>
+                          <View style={styles.pendingActions}>
+                            <TouchableOpacity onPress={() => acceptReceivedInvite(invite)} hitSlop={8} activeOpacity={0.7}>
+                              <Text style={styles.actionLink}>Accept</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity onPress={() => declineReceivedInvite(invite.id)} hitSlop={8} activeOpacity={0.7}>
+                              <Text style={[styles.actionLink, styles.actionLinkDestructive]}>Decline</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
+              )}
+
+              {/* Outgoing pending connection invites */}
+              {pendingConnectionInvites.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionLabel}>Pending Invites</Text>
+                  <View style={styles.memberList}>
+                    {pendingConnectionInvites.map((invite, idx, arr) => (
+                      <View key={invite.id} style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}>
+                        <View style={styles.avatarGhost}>
+                          <Ionicons name="person-outline" size={14} color={colors.inkTertiary} />
+                        </View>
+                        <View style={styles.memberInfo}>
+                          <Text style={styles.memberName} numberOfLines={1}>{invite.email ?? 'Pending invite'}</Text>
+                          <Text style={styles.memberRole}>PENDING</Text>
+                        </View>
+                        <TouchableOpacity onPress={() => confirmCancelConnectionInvite(invite)} hitSlop={8} activeOpacity={0.7}>
+                          <Text style={[styles.actionLink, styles.actionLinkDestructive]}>Cancel</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>Current Connections</Text>
+                {isLoadingConnections ? (
+                  <View style={styles.loadingRow}><ActivityIndicator size="small" color={colors.inkTertiary} /></View>
+                ) : connections.length === 0 ? (
+                  <View style={styles.emptyState}>
+                    <View style={styles.emptyRule} />
+                    <Text style={styles.emptyHeadline}>No connections yet.</Text>
+                    <Text style={styles.emptySub}>Invite people to see what you choose to share.</Text>
+                  </View>
+                ) : (
+                  <MemberList
+                    members={connections}
+                    pendingInvites={[]}
+                    onRemove={confirmRemoveConnection}
+                    onCancelInvite={confirmCancelConnectionInvite}
+                    hideRoleLabel
+                    coAuthorJournalMap={coAuthorJournalMap}
+                    onJournalTap={handleJournalTap}
+                    onTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null })}
+                  />
+                )}
+              </View>
+
+              {showConnectionInvite ? (
+                <View style={styles.inviteBlock}>
+                  <View style={styles.inviteHeader}>
+                    <Text style={styles.sectionLabel}>Invite a Connection</Text>
+                    <TouchableOpacity onPress={() => { setShowConnectionInvite(false); setConnectionEmail('') }} hitSlop={10} activeOpacity={0.7}>
+                      <Text style={styles.closeBtn}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  <TextInput
+                    style={styles.input}
+                    value={connectionEmail}
+                    onChangeText={setConnectionEmail}
+                    placeholder="Email address"
+                    placeholderTextColor={colors.inkTertiary}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    returnKeyType="send"
+                    onSubmitEditing={sendConnectionInvite}
+                  />
+                  <TouchableOpacity
+                    style={[styles.sendBtn, (!connectionEmail.trim() || isSendingConnection) && styles.sendBtnDisabled]}
+                    onPress={sendConnectionInvite}
+                    disabled={!connectionEmail.trim() || isSendingConnection}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.sendBtnLabel}>{isSendingConnection ? 'Sending…' : 'Send Invite.'}</Text>
+                  </TouchableOpacity>
+
+                  {/* Co-author quick-connect suggestions */}
+                  {(() => {
+                    const suggestions = allCoAuthors.filter(
+                      (ca) =>
+                        !connections.some((c) => c.user_id === ca.user_id) &&
+                        !sentConnectionInviteUserIds.has(ca.user_id)
+                    )
+                    if (!suggestions.length) return null
+                    return (
+                      <View style={styles.suggestionBlock}>
+                        <Text style={styles.suggestionLabel} numberOfLines={1}>Invite Connection from Co-Authors</Text>
+                        <View style={styles.memberList}>
+                          {suggestions.map((ca, idx, arr) => {
+                            const name = ca.profiles?.display_name ?? ''
+                            const initial = name.charAt(0).toUpperCase()
+                            const isConnecting = connectingUserId === ca.user_id
                             return (
                               <TouchableOpacity
-                                key={j.id}
-                                style={[styles.journalCheckRow, i < ownedJournals.length - 1 && styles.journalCheckRowBorder]}
-                                onPress={() => {
-                                  setSelectedJournalIds((prev) =>
-                                    prev.includes(j.id) ? prev.filter((id) => id !== j.id) : [...prev, j.id]
-                                  )
-                                  setSelectedJournalId(j.id)
-                                }}
+                                key={ca.user_id}
+                                style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}
+                                onPress={() => inviteCoAuthorAsConnection(ca)}
                                 activeOpacity={0.7}
+                                disabled={!!connectingUserId}
                               >
-                                <View style={[styles.checkbox, checked && styles.checkboxChecked]}>
-                                  {checked && <Text style={styles.checkmark}>✓</Text>}
+                                <View style={[styles.avatar, { backgroundColor: avatarColor(ca.user_id) }]}>
+                                  {ca.profiles?.avatar_url
+                                    ? <Image source={{ uri: ca.profiles.avatar_url }} style={styles.avatarImage} contentFit="cover" />
+                                    : <Text style={styles.avatarInitial}>{initial}</Text>
+                                  }
                                 </View>
-                                <Text style={styles.journalCheckLabel}>{j.name}</Text>
+                                <View style={styles.memberInfo}>
+                                  <Text style={styles.memberName} numberOfLines={1}>{name}</Text>
+                                </View>
+                                {isConnecting
+                                  ? <ActivityIndicator size="small" color={colors.inkTertiary} />
+                                  : <Text style={styles.actionLink}>Connect</Text>
+                                }
                               </TouchableOpacity>
                             )
                           })}
                         </View>
-
-                        <TextInput
-                          style={styles.input}
-                          value={coAuthorEmail}
-                          onChangeText={setCoAuthorEmail}
-                          placeholder="Email address"
-                          placeholderTextColor={colors.inkTertiary}
-                          keyboardType="email-address"
-                          autoCapitalize="none"
-                          autoFocus
-                          returnKeyType="send"
-                          onSubmitEditing={sendCoAuthorInvite}
-                        />
-                        <TouchableOpacity
-                          style={[styles.sendBtn, (!coAuthorEmail.trim() || isSendingCoAuthor) && styles.sendBtnDisabled]}
-                          onPress={sendCoAuthorInvite}
-                          disabled={!coAuthorEmail.trim() || isSendingCoAuthor}
-                          activeOpacity={0.85}
-                        >
-                          <Text style={styles.sendBtnLabel}>{isSendingCoAuthor ? 'Sending…' : 'Send Invite.'}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <TouchableOpacity style={styles.addBtn} onPress={() => setShowCoAuthorInvite(true)} activeOpacity={0.85}>
-                        <Text style={styles.addBtnLabel}>Invite a Co-Author.</Text>
-                      </TouchableOpacity>
-                    )}
-
-                  </>
-                )}
-              </>
-            )}
-          </>
-        )}
-
-        {/* ── Connections tab ───────────────────────────────────────────── */}
-        {(!isPlus || activeTab === 'connections') && (
-          <>
-            {/* Received connection invites */}
-            {receivedInvites.filter((i) => i.role === 'connection').length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>Pending Invitations</Text>
-                <View style={styles.memberList}>
-                  {receivedInvites.filter((i) => i.role === 'connection').map((invite, idx, arr) => {
-                    const name = invite.inviter?.display_name ?? 'Someone'
-                    const initial = name.charAt(0).toUpperCase()
-                    const color = avatarColor(invite.invited_by)
-                    return (
-                      <View key={invite.id} style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}>
-                        <View style={[styles.avatar, { backgroundColor: color }]}>
-                          <Text style={styles.avatarInitial}>{initial}</Text>
-                        </View>
-                        <View style={styles.memberInfo}>
-                          <Text style={styles.memberName}>{name} invited you to connect.</Text>
-                        </View>
-                        <View style={styles.pendingActions}>
-                          <TouchableOpacity onPress={() => acceptReceivedInvite(invite)} hitSlop={8} activeOpacity={0.7}>
-                            <Text style={styles.actionLink}>Accept</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity onPress={() => declineReceivedInvite(invite.id)} hitSlop={8} activeOpacity={0.7}>
-                            <Text style={[styles.actionLink, styles.actionLinkDestructive]}>Decline</Text>
-                          </TouchableOpacity>
-                        </View>
                       </View>
                     )
-                  })}
-                </View>
-              </View>
-            )}
-
-            {/* Outgoing pending connection invites */}
-            {pendingConnectionInvites.length > 0 && (
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>Pending Invites</Text>
-                <View style={styles.memberList}>
-                  {pendingConnectionInvites.map((invite, idx, arr) => (
-                    <View key={invite.id} style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}>
-                      <View style={styles.avatarGhost}>
-                        <Ionicons name="person-outline" size={14} color={colors.inkTertiary} />
-                      </View>
-                      <View style={styles.memberInfo}>
-                        <Text style={styles.memberName} numberOfLines={1}>{invite.email ?? 'Pending invite'}</Text>
-                        <Text style={styles.memberRole}>PENDING</Text>
-                      </View>
-                      <TouchableOpacity onPress={() => confirmCancelConnectionInvite(invite)} hitSlop={8} activeOpacity={0.7}>
-                        <Text style={[styles.actionLink, styles.actionLinkDestructive]}>Cancel</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            )}
-
-            <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Current Connections</Text>
-              {isLoadingConnections ? (
-                <View style={styles.loadingRow}><ActivityIndicator size="small" color={colors.inkTertiary} /></View>
-              ) : connections.length === 0 ? (
-                <View style={styles.emptyState}>
-                  <View style={styles.emptyRule} />
-                  <Text style={styles.emptyHeadline}>No connections yet.</Text>
-                  <Text style={styles.emptySub}>Invite people to see what you choose to share.</Text>
+                  })()}
                 </View>
               ) : (
-                <MemberList
-                  members={connections}
-                  pendingInvites={[]}
-                  onRemove={confirmRemoveConnection}
-                  onCancelInvite={confirmCancelConnectionInvite}
-                  hideRoleLabel
-                  coAuthorJournalMap={coAuthorJournalMap}
-                  onJournalTap={handleJournalTap}
-                  onTap={(m) => setDetailMember({ user_id: m.user_id, display_name: m.profiles.display_name, avatar_url: m.profiles.avatar_url, role: m.role, accepted_at: m.accepted_at ?? null })}
-                />
-              )}
-            </View>
-
-            {showConnectionInvite ? (
-              <View style={styles.inviteBlock}>
-                <View style={styles.inviteHeader}>
-                  <Text style={styles.sectionLabel}>Invite a Connection</Text>
-                  <TouchableOpacity onPress={() => { setShowConnectionInvite(false); setConnectionEmail('') }} hitSlop={10} activeOpacity={0.7}>
-                    <Text style={styles.closeBtn}>✕</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <TextInput
-                  style={styles.input}
-                  value={connectionEmail}
-                  onChangeText={setConnectionEmail}
-                  placeholder="Email address"
-                  placeholderTextColor={colors.inkTertiary}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  returnKeyType="send"
-                  onSubmitEditing={sendConnectionInvite}
-                />
-                <TouchableOpacity
-                  style={[styles.sendBtn, (!connectionEmail.trim() || isSendingConnection) && styles.sendBtnDisabled]}
-                  onPress={sendConnectionInvite}
-                  disabled={!connectionEmail.trim() || isSendingConnection}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.sendBtnLabel}>{isSendingConnection ? 'Sending…' : 'Send Invite.'}</Text>
+                <TouchableOpacity style={styles.addBtn} onPress={() => setShowConnectionInvite(true)} activeOpacity={0.85}>
+                  <Text style={styles.addBtnLabel}>Invite a Connection.</Text>
                 </TouchableOpacity>
+              )}
+            </>
+          )}
 
-                {/* Co-author quick-connect suggestions */}
-                {(() => {
-                  const suggestions = allCoAuthors.filter(
-                    (ca) =>
-                      !connections.some((c) => c.user_id === ca.user_id) &&
-                      !sentConnectionInviteUserIds.has(ca.user_id)
-                  )
-                  if (!suggestions.length) return null
-                  return (
-                    <View style={styles.suggestionBlock}>
-                      <Text style={styles.suggestionLabel} numberOfLines={1}>Invite Connection from Co-Authors</Text>
-                      <View style={styles.memberList}>
-                        {suggestions.map((ca, idx, arr) => {
-                          const name = ca.profiles?.display_name ?? ''
-                          const initial = name.charAt(0).toUpperCase()
-                          const isConnecting = connectingUserId === ca.user_id
-                          return (
-                            <TouchableOpacity
-                              key={ca.user_id}
-                              style={[styles.memberRow, idx < arr.length - 1 && styles.memberRowBorder]}
-                              onPress={() => inviteCoAuthorAsConnection(ca)}
-                              activeOpacity={0.7}
-                              disabled={!!connectingUserId}
-                            >
-                              <View style={[styles.avatar, { backgroundColor: avatarColor(ca.user_id) }]}>
-                                {ca.profiles?.avatar_url
-                                  ? <Image source={{ uri: ca.profiles.avatar_url }} style={styles.avatarImage} contentFit="cover" />
-                                  : <Text style={styles.avatarInitial}>{initial}</Text>
-                                }
-                              </View>
-                              <View style={styles.memberInfo}>
-                                <Text style={styles.memberName} numberOfLines={1}>{name}</Text>
-                              </View>
-                              {isConnecting
-                                ? <ActivityIndicator size="small" color={colors.inkTertiary} />
-                                : <Text style={styles.actionLink}>Connect</Text>
-                              }
-                            </TouchableOpacity>
-                          )
-                        })}
-                      </View>
-                    </View>
-                  )
-                })()}
-              </View>
-            ) : (
-              <TouchableOpacity style={styles.addBtn} onPress={() => setShowConnectionInvite(true)} activeOpacity={0.85}>
-                <Text style={styles.addBtnLabel}>Invite a Connection.</Text>
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <MemberDetailSheet
         visible={!!detailMember}
@@ -1160,7 +1168,6 @@ const styles = StyleSheet.create({
   toggleLabelInactive: { color: colors.inkTertiary },
 
   content: {
-    flexGrow: 1,
     paddingTop: spacing.md,
     paddingBottom: 48,
     gap: 20,

@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/echois_logo_primary_transparent.png",
+      "image": "./assets/echois_splash_icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#F5F0E8"
     },
@@ -80,7 +80,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/echois_logo_primary_transparent.png",
+          "image": "./assets/echois_splash_icon.png",
           "imageWidth": 260,
           "resizeMode": "contain",
           "backgroundColor": "#F5F0E8"

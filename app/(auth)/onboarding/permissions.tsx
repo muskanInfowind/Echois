@@ -56,11 +56,11 @@ export default function PermissionsScreen() {
       }
     }
     if (enabled.location) await Location.requestForegroundPermissionsAsync()
-    router.replace('/(auth)/onboarding/paywall' as any)
+    router.replace('/(auth)/onboarding/thank-you' as any)
   }
 
   function skipAll() {
-    router.replace('/(auth)/onboarding/paywall' as any)
+    router.replace('/(auth)/onboarding/thank-you' as any)
   }
 
   return (

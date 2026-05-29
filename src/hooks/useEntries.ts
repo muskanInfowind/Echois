@@ -13,6 +13,7 @@ export function useFeed() {
     sharedEntries,
     setFeedEntries,
     setSharedEntries,
+    setFeedLoading,
   } = useJournalStore()
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -24,7 +25,10 @@ export function useFeed() {
 
   const load = useCallback(
     async (reset = false) => {
-      if (!journal) return
+      if (!journal) {
+        setFeedLoading(false)
+        return
+      }
       const currentPage = reset ? 0 : page
       if (!reset && isLoading) return
 
@@ -52,11 +56,14 @@ export function useFeed() {
         }
 
         setHasMore(data.length === PAGE_SIZE)
+      } catch (err) {
+        setFeedLoading(false)
+        throw err
       } finally {
         setIsLoading(false)
       }
     },
-    [journal, feedMode, activeSharedJournalId, page, isLoading, feedEntries, sharedEntries]
+    [journal, feedMode, activeSharedJournalId, page, isLoading, feedEntries, sharedEntries, setFeedLoading]
   )
 
   const refresh = useCallback(async () => {

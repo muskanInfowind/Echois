@@ -86,7 +86,7 @@ export default function ShelfEntryDetailScreen() {
           )}
         </TouchableOpacity>
 
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           {isLoading || !entry ? (
             <View style={styles.loading}>
               <ActivityIndicator size="large" color={colors.ink} />

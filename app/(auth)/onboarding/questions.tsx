@@ -101,7 +101,7 @@ export default function OnboardingQuestionsScreen() {
         birthday: birthday ? birthday.toISOString().split('T')[0] : null,
       })
       setProfile(updatedProfile)
-      router.replace('/(auth)/onboarding/thank-you' as any)
+      router.replace('/(auth)/onboarding/permissions' as any)
     } catch {
       Alert.alert('Something went wrong', 'Please check your connection and try again.')
     } finally {
@@ -278,6 +278,7 @@ export default function OnboardingQuestionsScreen() {
                       }
                       if (date) setBirthday(date)
                     }}
+                    minimumDate={new Date(1900, 0, 1)}
                     maximumDate={new Date()}
                     themeVariant="light"
                     textColor={colors.ink}

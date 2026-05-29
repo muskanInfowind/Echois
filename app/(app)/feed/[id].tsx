@@ -158,7 +158,7 @@ export default function EntryDetailScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.overlay}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={24}
     >
       {/* Dim backdrop — visual only, no tap target */}

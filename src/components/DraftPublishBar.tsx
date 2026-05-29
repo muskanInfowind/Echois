@@ -11,6 +11,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { colors, fonts, spacing } from '@/lib/theme'
 import { entriesService } from '@/services/entries.service'
 import { useJournalStore, useMemberJournals } from '@/store/journal.store'
+import { useAuthStore } from '@/store/auth.store'
 
 type Destination = 'myjournal' | 'ours' | 'feed'
 
@@ -28,6 +29,7 @@ export function DraftPublishBar({ entryId, onPublished, onKeepAsDraft }: Props) 
 
   const memberJournals = useMemberJournals()
   const { removeDraft, setFeedMode, setActiveSharedJournalId } = useJournalStore()
+  const { user } = useAuthStore()
 
   useEffect(() => {
     setSelected('myjournal')
@@ -66,6 +68,10 @@ export function DraftPublishBar({ entryId, onPublished, onKeepAsDraft }: Props) 
 
       if (selected === 'ours' && selectedJournalId) {
         await entriesService.shareToJournals(entryId, [selectedJournalId])
+        // Notify all other journal members of the new entry
+        if (user) {
+          entriesService.notifyNewEntry(selectedJournalId, user.id, null)
+        }
       }
 
       removeDraft(entryId)

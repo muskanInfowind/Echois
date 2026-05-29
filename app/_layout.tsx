@@ -44,11 +44,13 @@ if (Platform.OS !== 'web' && !isExpoGo) {
   const _rcKey = Platform.OS === 'ios'
     ? process.env.EXPO_PUBLIC_RC_IOS_KEY
     : process.env.EXPO_PUBLIC_RC_ANDROID_KEY
+  console.log(`[RC Init] Platform: ${Platform.OS} | Key present: ${!!_rcKey} | Key prefix: ${_rcKey?.substring(0, 10) ?? 'MISSING'}`)
   if (_rcKey) {
     Purchases.configure({ apiKey: _rcKey })
-    if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.DEBUG)
+    Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN)
+    console.log('[RC Init] RevenueCat configured successfully')
   } else {
-    console.warn('RevenueCat API key is not configured for this environment')
+    console.error('[RC Init] ❌ RevenueCat API key is MISSING. EXPO_PUBLIC_RC_ANDROID_KEY / EXPO_PUBLIC_RC_IOS_KEY not set in this build.')
   }
 }
 
@@ -151,7 +153,7 @@ export default Sentry.wrap(function RootLayout() {
     if (!profile.onboarding_complete && !onOnboarding) {
       console.log('[RootLayout] → onboarding incomplete, redirecting to questions')
       router.replace('/(auth)/onboarding/questions')
-    } else if (profile.onboarding_complete && inAuthGroup) {
+    } else if (profile.onboarding_complete && inAuthGroup && !onOnboarding) {
       if (pendingInviteToken) {
         console.log('[RootLayout] → onboarding complete + inAuthGroup, redirecting to invite')
         router.replace({ pathname: '/invite/[token]', params: { token: pendingInviteToken } } as any)

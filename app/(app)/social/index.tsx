@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useState } from 'react'
 import { View, Text, StyleSheet, RefreshControl, TouchableOpacity, Pressable, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native'
 import { Image } from 'expo-image'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect } from '@react-navigation/native'
 import { useRouter } from 'expo-router'
 import { FlashList } from '@shopify/flash-list'
@@ -16,8 +16,8 @@ import { useNotifications } from '@/hooks/useNotifications'
 import { NotificationsSheet } from '@/components/NotificationsSheet'
 
 type DateHeaderItem = { type: 'date-header'; dateLabel: string; dateKey: string; location: string | null }
-type EntryItem      = { type: 'entry'; entry: EntryWithMedia; entryIndex: number; groupLocation: string | null }
-type FeedItem       = DateHeaderItem | EntryItem
+type EntryItem = { type: 'entry'; entry: EntryWithMedia; entryIndex: number; groupLocation: string | null }
+type FeedItem = DateHeaderItem | EntryItem
 
 function fmtLocation(raw: string | null | undefined): string | null {
   if (!raw) return null
@@ -119,6 +119,7 @@ const attrStyles = StyleSheet.create({
 
 export default function SocialScreen() {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   const journal = useJournal()
   const { setLastTab } = useJournalStore()
   const [entries, setEntries] = useState<EntryWithMedia[]>([])
@@ -155,7 +156,7 @@ export default function SocialScreen() {
       setShowInvite(false)
     } catch (err: any) {
       let message = err?.message ?? 'Could not send invite. Please try again.'
-      try { const p = JSON.parse(message); if (p?.error) message = p.error } catch {}
+      try { const p = JSON.parse(message); if (p?.error) message = p.error } catch { }
       if (message.toLowerCase().includes('active invitation already exists')) {
         message = `${email} has already been invited. They should have a link in their inbox.`
       }
@@ -189,23 +190,23 @@ export default function SocialScreen() {
     }
     loadBlocked()
   }, [journal?.id])
-async function load() {
-  const timeout = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error('load_timeout')), 10000)
-  )
-  const data = await Promise.race([entriesService.fetchExtendedFeed(), timeout])
-  setEntries(data)
-}
+  async function load() {
+    const timeout = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('load_timeout')), 10000)
+    )
+    const data = await Promise.race([entriesService.fetchExtendedFeed(), timeout])
+    setEntries(data)
+  }
 
 
   async function refresh() {
     setIsRefreshing(true)
-    await load().catch(() => {})
+    await load().catch(() => { })
     setIsRefreshing(false)
   }
 
   useEffect(() => {
-    if (journal) load().catch(() => {})
+    if (journal) load().catch(() => { })
   }, [journal?.id])
 
   useFocusEffect(useCallback(() => {
@@ -213,14 +214,14 @@ async function load() {
     if (!journal) return
     setIsSending(false)
     setShowInvite(false)
-    load().catch(() => {})
+    load().catch(() => { })
     refreshNotifications()
   }, [journal?.id]))
 
   useEffect(() => {
     const ids = entries.map((e) => e.id)
     if (!ids.length) return
-    entriesService.fetchCommentPreviews(ids).then(setCommentPreviews).catch(() => {})
+    entriesService.fetchCommentPreviews(ids).then(setCommentPreviews).catch(() => { })
   }, [entries.map((e) => e.id).join(',')])
 
   const filteredEntries = filterAuthorId ? entries.filter((e) => e.author_id === filterAuthorId) : entries
@@ -343,34 +344,34 @@ async function load() {
       {/* Connections invite modal */}
       <Modal visible={showInvite} transparent animationType="fade" onRequestClose={() => setShowInvite(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
-        <Pressable style={inviteStyles.backdrop} onPress={() => setShowInvite(false)}>
-          <View style={inviteStyles.sheet} onStartShouldSetResponder={() => true}>
-            <Text style={inviteStyles.title}>Invite a Connection</Text>
-            <Text style={inviteStyles.desc}>
-              Connections can view and comment on the entries you choose to share.
-            </Text>
-            <TextInput
-              style={inviteStyles.input}
-              value={inviteEmail}
-              onChangeText={setInviteEmail}
-              placeholder="Email address"
-              placeholderTextColor={colors.inkTertiary}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoFocus
-              returnKeyType="send"
-              onSubmitEditing={sendConnectionInvite}
-            />
-            <TouchableOpacity
-              style={[inviteStyles.btn, (!inviteEmail.trim() || isSending) && inviteStyles.btnDisabled]}
-              onPress={sendConnectionInvite}
-              disabled={!inviteEmail.trim() || isSending}
-              activeOpacity={0.85}
-            >
-              <Text style={inviteStyles.btnLabel}>{isSending ? 'Sending…' : 'Send Invite.'}</Text>
-            </TouchableOpacity>
-          </View>
-        </Pressable>
+          <Pressable style={inviteStyles.backdrop} onPress={() => setShowInvite(false)}>
+            <Pressable style={[inviteStyles.sheet, { paddingBottom: Math.max(insets.bottom + 5, 24) }]} onPress={(e) => e.stopPropagation()}>
+              <Text style={inviteStyles.title}>Invite a Connection</Text>
+              <Text style={inviteStyles.desc}>
+                Connections can view and comment on the entries you choose to share.
+              </Text>
+              <TextInput
+                style={inviteStyles.input}
+                value={inviteEmail}
+                onChangeText={setInviteEmail}
+                placeholder="Email address"
+                placeholderTextColor={colors.inkTertiary}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoFocus
+                returnKeyType="send"
+                onSubmitEditing={sendConnectionInvite}
+              />
+              <TouchableOpacity
+                style={[inviteStyles.btn, (!inviteEmail.trim() || isSending) && inviteStyles.btnDisabled]}
+                onPress={sendConnectionInvite}
+                disabled={!inviteEmail.trim() || isSending}
+                activeOpacity={0.85}
+              >
+                <Text style={inviteStyles.btnLabel}>{isSending ? 'Sending…' : 'Send Invite.'}</Text>
+              </TouchableOpacity>
+            </Pressable>
+          </Pressable>
         </KeyboardAvoidingView>
       </Modal>
 
@@ -394,7 +395,6 @@ const inviteStyles = StyleSheet.create({
   sheet: {
     backgroundColor: colors.bg,
     padding: spacing.md,
-    paddingBottom: 40,
     gap: 14,
   },
   title: {

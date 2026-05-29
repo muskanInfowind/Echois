@@ -6,10 +6,10 @@ import {
   TouchableOpacity,
   FlatList,
   StyleSheet,
-  SafeAreaView,
   ActivityIndicator,
   Alert,
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { colors, fonts, spacing } from '@/lib/theme'
@@ -40,6 +40,7 @@ type Props = {
 
 export function NotificationsSheet({ visible, notifications, markAllRead, onClose, refresh }: Props) {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   const [actingOn, setActingOn] = useState<string | null>(null)
   // Snapshot which notifications were unread when the sheet opened, before markAllRead fires
   const [unreadSnapshot, setUnreadSnapshot] = useState(new Set<string>())
@@ -162,7 +163,7 @@ export function NotificationsSheet({ visible, notifications, markAllRead, onClos
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <TouchableOpacity style={styles.backdropTouch} onPress={onClose} />
-        <SafeAreaView style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
           <View style={styles.header}>
             <Text style={styles.title}>Notifications</Text>
             <TouchableOpacity onPress={onClose} hitSlop={8}>
@@ -182,7 +183,7 @@ export function NotificationsSheet({ visible, notifications, markAllRead, onClos
               </View>
             }
           />
-        </SafeAreaView>
+        </View>
       </View>
     </Modal>
   )
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     maxHeight: '80%',
-    paddingBottom: spacing.lg,
+    // paddingBottom is applied dynamically via insets.bottom in the component
   },
   header: {
     flexDirection: 'row',

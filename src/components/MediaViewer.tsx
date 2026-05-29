@@ -1,14 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { View, StyleSheet, Modal, TouchableOpacity, useWindowDimensions, Text, ScrollView } from 'react-native'
+import { View, StyleSheet, Modal, TouchableOpacity, useWindowDimensions, Text, ScrollView, Platform, StatusBar } from 'react-native'
 import { Gesture, GestureDetector, ScrollView as GestureScrollView, TouchableOpacity as GestureTouchable } from 'react-native-gesture-handler'
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming, clamp, runOnJS } from 'react-native-reanimated'
 import { Image } from 'expo-image'
 import { Video, ResizeMode } from 'expo-av'
 import { Ionicons } from '@expo/vector-icons'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { EntryMedia } from '@/types/database'
 import { mediaService } from '@/services/media.service'
 import { VoiceMemoPlayer } from './VoiceMemoPlayer'
 import { colors, fonts } from '@/lib/theme'
+
 
 interface MediaViewerProps {
   media: EntryMedia[]
@@ -90,8 +92,8 @@ function ZoomableImage({ url, width, height, onZoomed }: { url: string; width: n
 
   return (
     <GestureDetector gesture={composed}>
-      <Animated.View style={[{ width, height }, animStyle]}>
-        <Image source={{ uri: url }} style={{ width, height }} contentFit="contain" />
+      <Animated.View style={[{ width, height: height || undefined, flex: height ? undefined : 1 }, animStyle]}>
+        <Image source={{ uri: url }} style={{ width, height: height || undefined, flex: height ? undefined : 1 }} contentFit="contain" />
       </Animated.View>
     </GestureDetector>
   )
@@ -101,7 +103,8 @@ function ZoomableImage({ url, width, height, onZoomed }: { url: string; width: n
 // Horizontal paging between images; each page has pinch/pan/double-tap zoom.
 
 function Lightbox({ urls, initialIndex, onClose }: { urls: string[]; initialIndex: number; onClose: () => void }) {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions()
+  const { width: screenWidth } = useWindowDimensions()
+  const { bottom: bottomInset } = useSafeAreaInsets()
   const [currentIndex, setCurrentIndex] = useState(initialIndex)
   const [scrollEnabled, setScrollEnabled] = useState(true)
   const scrollRef = useRef<GestureScrollView>(null)
@@ -116,8 +119,10 @@ function Lightbox({ urls, initialIndex, onClose }: { urls: string[]; initialInde
   }, [])
 
   return (
-    <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.lightboxBg}>
+    <Modal visible animationType="fade" onRequestClose={onClose}>
+      {/* Hide status bar for a true fullscreen media experience */}
+      <StatusBar hidden />
+      <View style={[styles.lightboxBg, { paddingBottom: bottomInset }]}>
         <GestureScrollView
           ref={scrollRef}
           horizontal
@@ -125,29 +130,33 @@ function Lightbox({ urls, initialIndex, onClose }: { urls: string[]; initialInde
           scrollEnabled={scrollEnabled}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
-          style={{ width: screenWidth, height: screenHeight }}
+          style={{ flex: 1 }}
           onMomentumScrollEnd={(e) =>
             setCurrentIndex(Math.round(e.nativeEvent.contentOffset.x / screenWidth))
           }
         >
           {urls.map((url, i) => (
-            <View key={i} style={{ width: screenWidth, height: screenHeight, alignItems: 'center', justifyContent: 'center' }}>
+            <View key={i} style={{ width: screenWidth, flex: 1, alignItems: 'center', justifyContent: 'center' }}>
               <ZoomableImage
                 url={url}
                 width={screenWidth}
-                height={screenHeight}
+                height={0}
                 onZoomed={handleZoomed}
               />
             </View>
           ))}
         </GestureScrollView>
 
-        <TouchableOpacity style={styles.closeBtn} onPress={onClose} hitSlop={16}>
+        <TouchableOpacity
+          style={[styles.closeBtn, { top: (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 12 }]}
+          onPress={onClose}
+          hitSlop={16}
+        >
           <Ionicons name="close" size={28} color="#fff" />
         </TouchableOpacity>
 
         {urls.length > 1 && (
-          <View style={styles.lightboxDots} pointerEvents="none">
+          <View style={[styles.lightboxDots, { bottom: bottomInset + 24 }]} pointerEvents="none">
             {urls.map((_, i) => (
               <View key={i} style={[styles.dot, i === currentIndex && styles.dotActive]} />
             ))}
@@ -155,6 +164,39 @@ function Lightbox({ urls, initialIndex, onClose }: { urls: string[]; initialInde
         )}
       </View>
     </Modal>
+  )
+}
+
+// ─── VideoPlayer ──────────────────────────────────────────────────────────────
+// Inset-aware video player modal content.
+
+function VideoPlayer({ url, screenWidth, screenHeight, onClose, videoRef }: {
+  url: string
+  screenWidth: number
+  screenHeight: number
+  onClose: () => void
+  videoRef: React.RefObject<Video>
+}) {
+  const { bottom: bottomInset } = useSafeAreaInsets()
+  return (
+    <View style={[styles.videoBg, { paddingBottom: bottomInset }]}>
+      <StatusBar hidden />
+      <Video
+        ref={videoRef}
+        source={{ uri: url }}
+        style={{ flex: 1, width: screenWidth }}
+        resizeMode={ResizeMode.CONTAIN}
+        shouldPlay
+        useNativeControls
+      />
+      <TouchableOpacity
+        style={[styles.closeBtn, { top: (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 12 }]}
+        onPress={onClose}
+        hitSlop={16}
+      >
+        <Ionicons name="close" size={28} color="#fff" />
+      </TouchableOpacity>
+    </View>
   )
 }
 
@@ -181,11 +223,11 @@ export function MediaViewer({ media, canEdit = false }: MediaViewerProps) {
     photos.forEach((m) => {
       mediaService.getSignedUrl(m.storage_path)
         .then((url) => setSignedUrls((prev) => ({ ...prev, [m.storage_path]: url })))
-        .catch(() => {})
+        .catch(() => { })
       if (m.type === 'video' && m.thumbnail_path) {
         mediaService.getSignedUrl(m.thumbnail_path)
           .then((url) => setThumbnailUrls((prev) => ({ ...prev, [m.thumbnail_path!]: url })))
-          .catch(() => {})
+          .catch(() => { })
       }
     })
   }, [mediaKey])
@@ -207,7 +249,7 @@ export function MediaViewer({ media, canEdit = false }: MediaViewerProps) {
   const aiDescription = currentPhoto?.ai_description
 
   async function closeVideo() {
-    await videoRef.current?.unloadAsync().catch(() => {})
+    await videoRef.current?.unloadAsync().catch(() => { })
     setPlayingVideoUrl(null)
   }
 
@@ -294,20 +336,14 @@ export function MediaViewer({ media, canEdit = false }: MediaViewerProps) {
       )}
 
       {playingVideoUrl && (
-        <Modal visible animationType="fade" statusBarTranslucent onRequestClose={closeVideo}>
-          <View style={styles.videoBg}>
-            <Video
-              ref={videoRef}
-              source={{ uri: playingVideoUrl }}
-              style={{ width: screenWidth, height: screenHeight }}
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay
-              useNativeControls
-            />
-            <TouchableOpacity style={styles.closeBtn} onPress={closeVideo} hitSlop={16}>
-              <Ionicons name="close" size={28} color="#fff" />
-            </TouchableOpacity>
-          </View>
+        <Modal visible animationType="fade" onRequestClose={closeVideo}>
+          <VideoPlayer
+            url={playingVideoUrl}
+            screenWidth={screenWidth}
+            screenHeight={screenHeight}
+            onClose={closeVideo}
+            videoRef={videoRef}
+          />
         </Modal>
       )}
     </View>
@@ -358,13 +394,14 @@ const styles = StyleSheet.create({
   // Lightbox
   lightboxBg: { flex: 1, backgroundColor: '#000' },
   closeBtn: {
-    position: 'absolute', top: 56, right: 20,
-    backgroundColor: 'rgba(0,0,0,0.5)', borderRadius: 20,
+    position: 'absolute', right: 20,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    borderRadius: 20,
     padding: 6,
+    top: 20
   },
   lightboxDots: {
     position: 'absolute',
-    bottom: 48,
     left: 0, right: 0,
     flexDirection: 'row',
     justifyContent: 'center',

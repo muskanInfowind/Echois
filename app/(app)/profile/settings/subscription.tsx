@@ -59,6 +59,8 @@ export default function SubscriptionScreen() {
       const userCancelled = msg.includes('cancel') || err?.userInfo?.readable_error_code === 'PURCHASE_CANCELLED'
       if (!userCancelled) {
         Alert.alert('Purchase failed', err?.message ?? 'Please try again.')
+      } else {
+        console.log("[SubscriptionScreen] User cancelled the purchase flow.")
       }
     } finally {
       setPurchasing(false)

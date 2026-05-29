@@ -1,9 +1,9 @@
 import { useEffect, useCallback, useState, useRef } from 'react'
-import { View, Text, StyleSheet, RefreshControl, TouchableOpacity, Modal, ActivityIndicator } from 'react-native'
+import { View, Text, StyleSheet, RefreshControl, TouchableOpacity, Modal, ActivityIndicator, ScrollView } from 'react-native'
 import Animated, { useSharedValue, useAnimatedStyle } from 'react-native-reanimated'
 import { Image } from 'expo-image'
 import { FlashList, FlashListRef } from '@shopify/flash-list'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFocusEffect } from '@react-navigation/native'
 import { useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
@@ -131,6 +131,7 @@ export default function FeedScreen() {
   const [isLoadingMembers, setIsLoadingMembers] = useState(false)
   const listRef = useRef<FlashListRef<FeedItem> | null>(null)
   const userInitial = profile?.display_name?.charAt(0).toUpperCase() ?? '?'
+  const insets = useSafeAreaInsets()
 
   // Reanimated: hide/show list on UI thread to prevent layout hop + empty state flash
   const listOpacity = useSharedValue(0)
@@ -233,7 +234,7 @@ export default function FeedScreen() {
       }}>
         <View style={membersSheetStyles.backdrop}>
           <TouchableOpacity style={membersSheetStyles.backdropTouch} onPress={() => setShowMembers(false)} />
-          <View style={membersSheetStyles.sheet}>
+          <View style={[membersSheetStyles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.lg) }]}>
 
             {membersDetailMember ? (
               /* ── Detail page ── */
@@ -248,31 +249,33 @@ export default function FeedScreen() {
                   </TouchableOpacity>
                 </View>
                 <View style={membersSheetStyles.divider} />
-                <View style={membersSheetStyles.detailRows}>
-                  <View style={membersSheetStyles.detailRow}>
-                    <Ionicons name="person-outline" size={16} color={colors.inkTertiary} style={membersSheetStyles.detailIcon} />
-                    <Text style={membersSheetStyles.detailLabel}>
-                      {membersDetailMember.role === 'owner' ? 'Owner' : membersDetailMember.role === 'co_author' ? 'Co-Author' : 'Connection'}
-                    </Text>
-                  </View>
-                  <View style={membersSheetStyles.detailRow}>
-                    <Ionicons name="mail-outline" size={16} color={colors.inkTertiary} style={membersSheetStyles.detailIcon} />
-                    {membersDetailEmailLoading
-                      ? <ActivityIndicator size="small" color={colors.inkTertiary} />
-                      : <Text style={[membersSheetStyles.detailLabel, !membersDetailEmail && membersSheetStyles.detailLabelDim]}>
-                        {membersDetailEmail ?? 'Unavailable'}
+                <ScrollView style={membersSheetStyles.scrollContent} showsVerticalScrollIndicator={false}>
+                  <View style={membersSheetStyles.detailRows}>
+                    <View style={membersSheetStyles.detailRow}>
+                      <Ionicons name="person-outline" size={16} color={colors.inkTertiary} style={membersSheetStyles.detailIcon} />
+                      <Text style={membersSheetStyles.detailLabel}>
+                        {membersDetailMember.role === 'owner' ? 'Owner' : membersDetailMember.role === 'co_author' ? 'Co-Author' : 'Connection'}
                       </Text>
-                    }
+                    </View>
+                    <View style={membersSheetStyles.detailRow}>
+                      <Ionicons name="mail-outline" size={16} color={colors.inkTertiary} style={membersSheetStyles.detailIcon} />
+                      {membersDetailEmailLoading
+                        ? <ActivityIndicator size="small" color={colors.inkTertiary} />
+                        : <Text style={[membersSheetStyles.detailLabel, !membersDetailEmail && membersSheetStyles.detailLabelDim]}>
+                          {membersDetailEmail ?? 'Unavailable'}
+                        </Text>
+                      }
+                    </View>
+                    <View style={membersSheetStyles.detailRow}>
+                      <Ionicons name="calendar-outline" size={16} color={colors.inkTertiary} style={membersSheetStyles.detailIcon} />
+                      <Text style={membersSheetStyles.detailLabel}>
+                        Member since {membersDetailMember.accepted_at
+                          ? new Date(membersDetailMember.accepted_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+                          : '—'}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={membersSheetStyles.detailRow}>
-                    <Ionicons name="calendar-outline" size={16} color={colors.inkTertiary} style={membersSheetStyles.detailIcon} />
-                    <Text style={membersSheetStyles.detailLabel}>
-                      Member since {membersDetailMember.accepted_at
-                        ? new Date(membersDetailMember.accepted_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-                        : '—'}
-                    </Text>
-                  </View>
-                </View>
+                </ScrollView>
               </>
             ) : (
               /* ── List page ── */
@@ -289,7 +292,7 @@ export default function FeedScreen() {
                 ) : journalMembers.length === 0 ? (
                   <Text style={membersSheetStyles.empty}>No members found.</Text>
                 ) : (
-                  <>
+                  <ScrollView style={membersSheetStyles.scrollContent} showsVerticalScrollIndicator={false}>
                     {journalMembers.map((m, i) => {
                       const name = m.profiles?.display_name ?? 'Unknown'
                       const initial = name.charAt(0).toUpperCase()
@@ -336,7 +339,7 @@ export default function FeedScreen() {
                         <Text style={membersSheetStyles.inviteLabel}>Invite Co-Author</Text>
                       </TouchableOpacity>
                     )}
-                  </>
+                  </ScrollView>
                 )}
               </>
             )}
@@ -564,7 +567,10 @@ const membersSheetStyles = StyleSheet.create({
     backgroundColor: colors.bg,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    paddingBottom: 40,
+    maxHeight: '80%',
+  },
+  scrollContent: {
+    flexGrow: 0,
   },
   header: {
     flexDirection: 'row',
