@@ -151,8 +151,13 @@ export default Sentry.wrap(function RootLayout() {
 
     const onOnboarding = segments[0] === '(auth)' && segments[1] === 'onboarding'
     if (!profile.onboarding_complete && !onOnboarding) {
-      console.log('[RootLayout] → onboarding incomplete, redirecting to questions')
-      router.replace('/(auth)/onboarding/questions')
+      if (profile.motivation) {
+        console.log('[RootLayout] → onboarding incomplete but questions answered, redirecting to paywall')
+        router.replace('/(auth)/onboarding/paywall')
+      } else {
+        console.log('[RootLayout] → onboarding incomplete, redirecting to questions')
+        router.replace('/(auth)/onboarding/questions')
+      }
     } else if (profile.onboarding_complete && inAuthGroup && !onOnboarding) {
       if (pendingInviteToken) {
         console.log('[RootLayout] → onboarding complete + inAuthGroup, redirecting to invite')

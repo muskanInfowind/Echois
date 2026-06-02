@@ -10,17 +10,17 @@ function parseHashFragment(url: string | null): Record<string, string> {
   if (!url) return {}
   const hashIndex = url.indexOf('#')
   if (hashIndex === -1) return {}
-  
+
   const hashString = url.substring(hashIndex + 1)
   const params: Record<string, string> = {}
-  
+
   hashString.split('&').forEach(pair => {
     const [key, val] = pair.split('=')
     if (key) {
       params[key] = decodeURIComponent(val || '')
     }
   })
-  
+
   return params
 }
 
@@ -89,9 +89,6 @@ export default function AuthCallbackScreen() {
           }
         } catch (err: any) {
           console.log('[AuthCallback] PKCE catch block:', err?.message)
-          Alert.alert('Link expired', 'This link has expired or already been used. Please try again.', [
-            { text: 'OK', onPress: () => router.replace('/(auth)/landing') },
-          ])
         }
         return
       }
@@ -114,9 +111,6 @@ export default function AuthCallbackScreen() {
 
         if (error) {
           console.log('[AuthCallback] setSession error:', error.message)
-          Alert.alert('Link expired', 'This reset link has expired. Please request a new one.', [
-            { text: 'OK', onPress: () => router.replace('/(auth)/forgot-password') },
-          ])
           return
         }
 

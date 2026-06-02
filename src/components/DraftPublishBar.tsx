@@ -95,8 +95,8 @@ export function DraftPublishBar({ entryId, onPublished, onKeepAsDraft }: Props) 
 
   const publishLabel =
     selected === 'myjournal' ? 'Publish to My Journal'
-    : selected === 'ours' ? 'Publish to Ours'
-    : 'Publish to Feed'
+      : selected === 'ours' ? 'Publish to Ours'
+        : 'Publish to Feed'
 
   const selectedJournal = memberJournals.find((j) => j.id === selectedJournalId)
 

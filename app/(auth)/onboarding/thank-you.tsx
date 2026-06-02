@@ -1,4 +1,5 @@
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native'
+import { useEffect } from 'react'
+import { View, Text, StyleSheet, TouchableOpacity, BackHandler, Alert } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Button } from '@/components/ui/Button'
@@ -6,6 +7,22 @@ import { colors, fonts, spacing } from '@/lib/theme'
 
 export default function OnboardingThankYouScreen() {
   const router = useRouter()
+
+  useEffect(() => {
+    const onBackPress = () => {
+      Alert.alert(
+        'Exit App',
+        'Are you sure you want to exit?',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Exit', style: 'destructive', onPress: () => BackHandler.exitApp() }
+        ]
+      )
+      return true
+    }
+    const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress)
+    return () => subscription.remove()
+  }, [])
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

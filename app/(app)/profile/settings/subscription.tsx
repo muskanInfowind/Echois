@@ -89,6 +89,21 @@ export default function SubscriptionScreen() {
   const monthlyPrice = monthlyPkg?.product?.priceString ?? '$7.99'
   const annualPrice = annualPkg?.product?.priceString ?? '$74.99'
 
+  const getFreePrice = () => {
+    const priceStr = monthlyPkg?.product?.priceString || annualPkg?.product?.priceString;
+    if (!priceStr) return '$0';
+    
+    const match = priceStr.match(/^([^\d]*)[\d.,\s]+([^\d]*)$/);
+    if (match) {
+      const prefix = match[1].trim();
+      const suffix = match[2].trim();
+      if (prefix) return `${prefix}0`;
+      if (suffix) return `0 ${suffix}`;
+    }
+    return '$0';
+  };
+  const freePrice = getFreePrice();
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       {/* Nav */}
@@ -143,7 +158,7 @@ export default function SubscriptionScreen() {
                 <Text style={styles.currentFreeLabel}>Current plan</Text>
               </View>
               <Text style={styles.currentFreeTier}>Free</Text>
-              <Text style={styles.currentFreePrice}>$0<Text style={styles.cardPer}>/mo</Text></Text>
+              <Text style={styles.currentFreePrice}>{freePrice}<Text style={styles.cardPer}>/mo</Text></Text>
               <View style={styles.cardFeatures}>
                 {['10 entries per month', '1 photo per entry', 'Written entries only'].map((f) => (
                   <View key={f} style={styles.featureRow}>

@@ -138,7 +138,7 @@ export default function CreateScreen() {
         // Decode URL-encoded characters (like %20 for spaces)
         try {
           trimmedUri = decodeURIComponent(trimmedUri)
-        } catch {}
+        } catch { }
 
         // Ensure it has file:// prefix if it's a local file path
         if (

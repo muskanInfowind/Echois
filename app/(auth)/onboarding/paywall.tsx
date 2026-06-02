@@ -94,8 +94,14 @@ export default function PaywallScreen() {
       if (!data?.ok) throw new Error(data?.error ?? 'Invalid code')
       setPromoSuccess(`${data.days_granted} days of Plus unlocked!`)
       if (user) {
+        await authService.markOnboardingComplete(user.id)
         const sub = await authService.getSubscription(user.id)
         setSubscription(sub)
+        const p = await authService.getProfile(user.id)
+        if (p) {
+          const { setProfile } = useAuthStore.getState()
+          setProfile(p)
+        }
       }
       setTimeout(() => router.replace('/(app)/feed'), 1500)
     } catch (err: any) {
@@ -109,25 +115,50 @@ export default function PaywallScreen() {
   const monthlyPrice = monthlyPkg?.product?.priceString ?? '$7.99'
   const annualPrice = annualPkg?.product?.priceString ?? '$74.99'
 
+  const getFreePrice = () => {
+    const priceStr = monthlyPkg?.product?.priceString || annualPkg?.product?.priceString;
+    if (!priceStr) return '$0';
+
+    const match = priceStr.match(/^([^\d]*)[\d.,\s]+([^\d]*)$/);
+    if (match) {
+      const prefix = match[1].trim();
+      const suffix = match[2].trim();
+      if (prefix) return `${prefix}0`;
+      if (suffix) return `0 ${suffix}`;
+    }
+    return '$0';
+  };
+  const freePrice = getFreePrice();
+
+  async function finishAndGo() {
+    if (user) {
+      try {
+        const p = await authService.markOnboardingComplete(user.id)
+        const { setProfile } = useAuthStore.getState()
+        setProfile(p)
+      } catch (err) {
+        console.log('Failed to mark onboarding complete', err)
+      }
+    }
+    router.replace('/(app)/feed')
+  }
+
   async function onContinue() {
     if (selectedTab === 'free') {
-      router.replace('/(app)/feed')
+      await finishAndGo()
       return
     }
     if (!selectedPkg) {
-      router.replace('/(app)/feed')
+      await finishAndGo()
       return
     }
     setIsLoading(true)
     try {
       await purchase(selectedPkg)
-      router.replace('/(app)/feed')
+      await finishAndGo()
     } catch (err: any) {
-      // User cancelled — just go to feed on free tier
-      if (err?.message?.includes('cancelled') || err?.message?.includes('userCancelled')) {
-        router.replace('/(app)/feed')
-      }
-      // Other errors: stay on paywall, user can retry
+      // If user cancelled or error occurred, stay on paywall so they can retry or choose free
+      console.log('[Paywall] Purchase failed or cancelled:', err?.message)
     } finally {
       setIsLoading(false)
     }
@@ -144,145 +175,148 @@ export default function PaywallScreen() {
       >
         <View style={styles.content}>
 
-        <View style={styles.header}>
-          <Text style={styles.title}>Craft your narrative.</Text>
-          <Text style={styles.subtitle}>Start free. Upgrade at any time.</Text>
-        </View>
+          <View style={styles.header}>
+            <Text style={styles.title}>Craft your narrative.</Text>
+            <Text style={styles.subtitle}>Start free. Upgrade at any time.</Text>
+          </View>
 
-        {/* Tab selector */}
-        <View style={styles.tabs}>
-          {(['free', 'plus'] as const).map((t) => (
-            <TouchableOpacity
-              key={t}
-              style={[styles.tab, selectedTab === t && styles.tabSelected]}
-              onPress={() => setSelectedTab(t)}
-              activeOpacity={0.7}
-            >
-              <Text style={[styles.tabLabel, selectedTab === t && styles.tabLabelSelected]}>
-                {t === 'free' ? 'Free' : 'Plus'}
-              </Text>
-              {t === 'plus' && selectedTab !== 'plus' && (
-                <View style={styles.plusDot} />
+          {/* Tab selector */}
+          <View style={styles.tabs}>
+            {(['free', 'plus'] as const).map((t) => (
+              <TouchableOpacity
+                key={t}
+                style={[styles.tab, selectedTab === t && styles.tabSelected]}
+                onPress={() => setSelectedTab(t)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.tabLabel, selectedTab === t && styles.tabLabelSelected]}>
+                  {t === 'free' ? 'Free' : 'Plus'}
+                </Text>
+                {t === 'plus' && selectedTab !== 'plus' && (
+                  <View style={styles.plusDot} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Detail card */}
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardHeaderLeft}>
+                <Image source={require('../../../assets/echois_logo_primary_transparent.png')} style={styles.cardLogo} contentFit="contain" />
+                <Text style={styles.tierName}>{selectedTab === 'plus' ? 'Plus' : 'Free'}</Text>
+              </View>
+              {selectedTab === 'plus' && (
+                <View style={styles.trialBadge}>
+                  <Text style={styles.trialText}>14-day free trial</Text>
+                </View>
               )}
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Detail card */}
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <View style={styles.cardHeaderLeft}>
-              <Image source={require('../../../assets/echois_logo_primary_transparent.png')} style={styles.cardLogo} contentFit="contain" />
-              <Text style={styles.tierName}>{selectedTab === 'plus' ? 'Plus' : 'Free'}</Text>
             </View>
+
+            {/* Billing toggle — full width, below header */}
             {selectedTab === 'plus' && (
-              <View style={styles.trialBadge}>
-                <Text style={styles.trialText}>14-day free trial</Text>
+              loadingOfferings ? (
+                <ActivityIndicator size="small" color={colors.inkTertiary} />
+              ) : offeringsError ? (
+                <Text style={styles.offeringsErrorText}>⚠️ {offeringsError}</Text>
+              ) : (
+                <View style={styles.billingToggle}>
+                  <TouchableOpacity
+                    style={[styles.billingTab, billingCycle === 'monthly' && styles.billingTabActive]}
+                    onPress={() => setBillingCycle('monthly')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.billingTabLabel, billingCycle === 'monthly' && styles.billingTabLabelActive]}>
+                      {monthlyPrice}/mo
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.billingTab, billingCycle === 'annual' && styles.billingTabActive, { flexWrap: 'wrap' }]}
+                    onPress={() => setBillingCycle('annual')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.billingTabLabel, billingCycle === 'annual' && styles.billingTabLabelActive]}>
+                      {annualPrice}/yr
+                    </Text>
+                    {billingCycle !== 'annual' && (
+                      <View style={styles.saveBadge}>
+                        <Text style={styles.saveLabel}>Save 21%</Text>
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )
+            )}
+            {selectedTab === 'free' && (
+              <View style={styles.priceRow}>
+                <Text style={styles.price}>{freePrice}</Text>
+                <Text style={styles.period}>/mo</Text>
+              </View>
+            )}
+
+            <View style={styles.divider} />
+
+            <View style={styles.featureList}>
+              {features.map((f) => (
+                <View key={f} style={styles.featureRow}>
+                  <View style={styles.featureDot} />
+                  <Text style={styles.featureText}>{f}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.actions}>
+            <Button
+              label={selectedTab === 'free' ? 'Start for Free' : 'Start 14-day free trial'}
+              onPress={onContinue}
+              isLoading={isLoading}
+            />
+            {selectedTab === 'plus' && (
+              <TouchableOpacity onPress={async () => { 
+                setSelectedTab('free'); 
+                await finishAndGo();
+              }}>
+                <Text style={styles.skipLabel}>Continue for free</Text>
+              </TouchableOpacity>
+            )}
+            <Text style={styles.legal}>Cancel at any time. No hidden fees.</Text>
+
+            {promoSuccess ? (
+              <Text style={styles.promoSuccess}>{promoSuccess}</Text>
+            ) : (
+              <View style={styles.promoSection}>
+                {!showPromoInput ? (
+                  <TouchableOpacity onPress={() => setShowPromoInput(true)}>
+                    <Text style={styles.promoLink}>Have a promo code?</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.promoRow}>
+                    <TextInput
+                      style={styles.promoInput}
+                      placeholder="Enter code"
+                      placeholderTextColor={colors.inkTertiary}
+                      value={promoCode}
+                      onChangeText={(t) => { setPromoCode(t); setPromoError(null) }}
+                      autoCapitalize="characters"
+                      autoCorrect={false}
+                    />
+                    <TouchableOpacity
+                      style={styles.promoApplyBtn}
+                      onPress={applyPromoCode}
+                      disabled={isApplyingPromo}
+                      activeOpacity={0.7}
+                    >
+                      {isApplyingPromo
+                        ? <ActivityIndicator size="small" color={colors.bg} />
+                        : <Text style={styles.promoApplyLabel}>Apply</Text>}
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {promoError && <Text style={styles.promoError}>{promoError}</Text>}
               </View>
             )}
           </View>
-
-          {/* Billing toggle — full width, below header */}
-          {selectedTab === 'plus' && (
-            loadingOfferings ? (
-              <ActivityIndicator size="small" color={colors.inkTertiary} />
-            ) : offeringsError ? (
-              <Text style={styles.offeringsErrorText}>⚠️ {offeringsError}</Text>
-            ) : (
-              <View style={styles.billingToggle}>
-                <TouchableOpacity
-                  style={[styles.billingTab, billingCycle === 'monthly' && styles.billingTabActive]}
-                  onPress={() => setBillingCycle('monthly')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.billingTabLabel, billingCycle === 'monthly' && styles.billingTabLabelActive]}>
-                    {monthlyPrice}/mo
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.billingTab, billingCycle === 'annual' && styles.billingTabActive]}
-                  onPress={() => setBillingCycle('annual')}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.billingTabLabel, billingCycle === 'annual' && styles.billingTabLabelActive]}>
-                    {annualPrice}/yr
-                  </Text>
-                  {billingCycle !== 'annual' && (
-                    <View style={styles.saveBadge}>
-                      <Text style={styles.saveLabel}>Save 21%</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )
-          )}
-          {selectedTab === 'free' && (
-            <View style={styles.priceRow}>
-              <Text style={styles.price}>$0</Text>
-              <Text style={styles.period}>/mo</Text>
-            </View>
-          )}
-
-          <View style={styles.divider} />
-
-          <View style={styles.featureList}>
-            {features.map((f) => (
-              <View key={f} style={styles.featureRow}>
-                <View style={styles.featureDot} />
-                <Text style={styles.featureText}>{f}</Text>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.actions}>
-          <Button
-            label={selectedTab === 'free' ? 'Start for Free' : 'Start 14-day free trial'}
-            onPress={onContinue}
-            isLoading={isLoading}
-          />
-          {selectedTab === 'plus' && (
-            <TouchableOpacity onPress={() => { setSelectedTab('free'); router.replace('/(app)/feed') }}>
-              <Text style={styles.skipLabel}>Continue for free</Text>
-            </TouchableOpacity>
-          )}
-          <Text style={styles.legal}>Cancel at any time. No hidden fees.</Text>
-
-          {promoSuccess ? (
-            <Text style={styles.promoSuccess}>{promoSuccess}</Text>
-          ) : (
-            <View style={styles.promoSection}>
-              {!showPromoInput ? (
-                <TouchableOpacity onPress={() => setShowPromoInput(true)}>
-                  <Text style={styles.promoLink}>Have a promo code?</Text>
-                </TouchableOpacity>
-              ) : (
-                <View style={styles.promoRow}>
-                  <TextInput
-                    style={styles.promoInput}
-                    placeholder="Enter code"
-                    placeholderTextColor={colors.inkTertiary}
-                    value={promoCode}
-                    onChangeText={(t) => { setPromoCode(t); setPromoError(null) }}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                  />
-                  <TouchableOpacity
-                    style={styles.promoApplyBtn}
-                    onPress={applyPromoCode}
-                    disabled={isApplyingPromo}
-                    activeOpacity={0.7}
-                  >
-                    {isApplyingPromo
-                      ? <ActivityIndicator size="small" color={colors.bg} />
-                      : <Text style={styles.promoApplyLabel}>Apply</Text>}
-                  </TouchableOpacity>
-                </View>
-              )}
-              {promoError && <Text style={styles.promoError}>{promoError}</Text>}
-            </View>
-          )}
-        </View>
 
         </View>
       </ScrollView>

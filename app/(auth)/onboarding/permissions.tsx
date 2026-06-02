@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native'
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, PermissionsAndroid } from 'react-native'
 import { useRouter } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Camera } from 'expo-camera'
@@ -41,8 +41,24 @@ export default function PermissionsScreen() {
 
   async function onContinue() {
     if (enabled.camera) await Camera.requestCameraPermissionsAsync()
-    if (enabled.photos) await ImagePicker.requestMediaLibraryPermissionsAsync()
-    if (enabled.microphone) await Audio.requestPermissionsAsync()
+    if (enabled.photos) {
+      if (Platform.OS === 'android' && (Platform.Version as number) >= 33) {
+        await PermissionsAndroid.requestMultiple([
+          PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES,
+          PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO,
+        ])
+      } else {
+        await ImagePicker.requestMediaLibraryPermissionsAsync()
+      }
+    }
+    if (enabled.microphone) {
+      await Audio.requestPermissionsAsync()
+      if (Platform.OS === 'android' && (Platform.Version as number) >= 33) {
+        await PermissionsAndroid.requestMultiple([
+          PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO,
+        ])
+      }
+    }
     if (enabled.notifications) {
       try {
         const { status } = await Notifications.requestPermissionsAsync()

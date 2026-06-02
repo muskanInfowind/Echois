@@ -104,7 +104,7 @@ function ZoomableImage({ url, width, height, onZoomed }: { url: string; width: n
 
 function Lightbox({ urls, initialIndex, onClose }: { urls: string[]; initialIndex: number; onClose: () => void }) {
   const { width: screenWidth } = useWindowDimensions()
-  const { bottom: bottomInset } = useSafeAreaInsets()
+  const { top: topInset, bottom: bottomInset } = useSafeAreaInsets()
   const [currentIndex, setCurrentIndex] = useState(initialIndex)
   const [scrollEnabled, setScrollEnabled] = useState(true)
   const scrollRef = useRef<GestureScrollView>(null)
@@ -148,7 +148,7 @@ function Lightbox({ urls, initialIndex, onClose }: { urls: string[]; initialInde
         </GestureScrollView>
 
         <TouchableOpacity
-          style={[styles.closeBtn, { top: (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 12 }]}
+          style={[styles.closeBtn, { top: Math.max(topInset, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 24 }]}
           onPress={onClose}
           hitSlop={16}
         >
@@ -177,7 +177,7 @@ function VideoPlayer({ url, screenWidth, screenHeight, onClose, videoRef }: {
   onClose: () => void
   videoRef: React.RefObject<Video>
 }) {
-  const { bottom: bottomInset } = useSafeAreaInsets()
+  const { top: topInset, bottom: bottomInset } = useSafeAreaInsets()
   return (
     <View style={[styles.videoBg, { paddingBottom: bottomInset }]}>
       <StatusBar hidden />
@@ -190,7 +190,7 @@ function VideoPlayer({ url, screenWidth, screenHeight, onClose, videoRef }: {
         useNativeControls
       />
       <TouchableOpacity
-        style={[styles.closeBtn, { top: (Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 12 }]}
+        style={[styles.closeBtn, { top: Math.max(topInset, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 40 }]}
         onPress={onClose}
         hitSlop={16}
       >

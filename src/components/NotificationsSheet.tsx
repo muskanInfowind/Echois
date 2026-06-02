@@ -139,6 +139,28 @@ export function NotificationsSheet({ visible, notifications, markAllRead, onClos
       )
     }
 
+    // Shared journal / journal_update notification
+    if (item.type === 'journal_update') {
+      const title = item.entry?.title?.trim() || item.entry?.body?.trim()?.slice(0, 40) || 'a memory'
+      return (
+        <TouchableOpacity style={[styles.row, wasUnread && styles.rowUnread]} onPress={() => handleTap(item)} activeOpacity={0.7}>
+          {wasUnread && <View style={styles.unreadDot} />}
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initial}</Text>
+          </View>
+          <View style={styles.rowBody}>
+            <Text style={styles.rowText} numberOfLines={2}>
+              <Text style={styles.rowName}>{name ?? 'Someone'}</Text>
+              {' added '}
+              <Text style={styles.rowEntry}>{title}</Text>
+              {' to a shared journal'}
+            </Text>
+            <Text style={styles.rowTime}>{relativeTime(item.created_at)}</Text>
+          </View>
+        </TouchableOpacity>
+      )
+    }
+
     // Comment notification
     const title = item.entry?.title?.trim() || item.entry?.body?.trim()?.slice(0, 40) || 'your entry'
     return (

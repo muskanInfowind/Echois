@@ -131,8 +131,18 @@ export const authService = {
   ) {
     const { data, error } = await supabase
       .from('profiles')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .upsert({ id: userId, ...answers, onboarding_complete: true, updated_at: new Date().toISOString() } as any)
+      .upsert({ id: userId, ...answers, updated_at: new Date().toISOString() } as any)
+      .select()
+      .single()
+    if (error) throw error
+    return data
+  },
+
+  async markOnboardingComplete(userId: string) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ onboarding_complete: true, updated_at: new Date().toISOString() } as any)
+      .eq('id', userId)
       .select()
       .single()
     if (error) throw error
