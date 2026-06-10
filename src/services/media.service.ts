@@ -180,7 +180,7 @@ export const mediaService = {
   async tagPhoto(mediaId: string): Promise<void> {
     await supabase.functions.invoke('tag-photo', {
       body: { media_id: mediaId },
-    }).catch(() => {})
+    }).catch(() => { })
   },
 
   async uploadAvatar(userId: string, localUri: string): Promise<string> {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView,
   TextInput, Alert, ActivityIndicator, Animated, PanResponder,
-  KeyboardAvoidingView, Platform
+  KeyboardAvoidingView, Platform, RefreshControl
 } from 'react-native'
 import { Image } from 'expo-image'
 import { SafeAreaView } from 'react-native-safe-area-context'
@@ -96,48 +96,87 @@ export default function MembersScreen() {
   const [isLoadingJoinedMembers, setIsLoadingJoinedMembers] = useState(false)
 
   // ─── Load owned and joined shared journals ────────────────────────────────
-  useEffect(() => {
+  const [isRefreshing, setIsRefreshing] = useState(false)
+
+  async function loadMemberJournals() {
     if (!user || !isPlus) return
-    journalService.getMemberJournals(user.id)
-      .then((shared) => {
-        const owned = shared
-          .filter((j) => (j as any).role === 'owner' && (j as any).type !== 'personal')
-          .map((j) => ({ id: j.id, name: j.name, type: j.type }))
-        const joined = shared
-          .filter((j) => (j as any).role === 'co_author' && (j as any).type !== 'personal')
-          .map((j) => ({ id: j.id, name: j.name, type: j.type }))
-        setOwnedJournals(owned)
-        setJoinedJournals(joined)
-        // Aggregate co-author ids across all owned journals for the connection badge
-        if (owned.length > 0) {
-          Promise.all(owned.map((j) => invitationsService.getMembers(j.id)))
-            .then((results) => {
-              const map: Record<string, { id: string; name: string }[]> = {}
-              const allMembers: Member[] = []
-              results.forEach((members, idx) => {
-                const journal = owned[idx]
-                  ; (members as any[]).forEach((m: any) => {
-                    if (m.role === 'co_author') {
-                      if (!map[m.user_id]) map[m.user_id] = []
-                      map[m.user_id].push({ id: journal.id, name: journal.name })
-                      if (!allMembers.some((am) => am.user_id === m.user_id)) allMembers.push(m)
-                    }
-                  })
-              })
-              setCoAuthorJournalMap(map)
-              setAllCoAuthors(allMembers)
+    try {
+      const shared = await journalService.getMemberJournals(user.id)
+      const owned = shared
+        .filter((j) => (j as any).role === 'owner' && (j as any).type !== 'personal')
+        .map((j) => ({ id: j.id, name: j.name, type: j.type }))
+      const joined = shared
+        .filter((j) => (j as any).role === 'co_author' && (j as any).type !== 'personal')
+        .map((j) => ({ id: j.id, name: j.name, type: j.type }))
+      setOwnedJournals(owned)
+      setJoinedJournals(joined)
+      
+      if (owned.length > 0) {
+        try {
+          const results = await Promise.all(owned.map((j) => invitationsService.getMembers(j.id)))
+          const map: Record<string, { id: string; name: string }[]> = {}
+          const allMembers: Member[] = []
+          results.forEach((members, idx) => {
+            const journal = owned[idx]
+            ; (members as any[]).forEach((m: any) => {
+              if (m.role === 'co_author') {
+                if (!map[m.user_id]) map[m.user_id] = []
+                map[m.user_id].push({ id: journal.id, name: journal.name })
+                if (!allMembers.some((am) => am.user_id === m.user_id)) allMembers.push(m)
+              }
             })
-            .catch(() => { })
-        }
-        const paramInOwned = journalIdParam ? owned.find((j) => j.id === journalIdParam) : null
-        const paramInJoined = journalIdParam ? joined.find((j) => j.id === journalIdParam) : null
-        const preselect = paramInOwned?.id ?? paramInJoined?.id ?? owned[0]?.id ?? joined[0]?.id ?? null
-        if (preselect) {
-          setSelectedJournalId(preselect)
-          setSelectedJournalIds(paramInOwned ? [preselect] : [])
-        }
-      })
-      .catch(() => { setOwnedJournals([]); setJoinedJournals([]) })
+          })
+          setCoAuthorJournalMap(map)
+          setAllCoAuthors(allMembers)
+        } catch {}
+      }
+      
+      const paramInOwned = journalIdParam ? owned.find((j) => j.id === journalIdParam) : null
+      const paramInJoined = journalIdParam ? joined.find((j) => j.id === journalIdParam) : null
+      const preselect = paramInOwned?.id ?? paramInJoined?.id ?? owned[0]?.id ?? joined[0]?.id ?? null
+      
+      // If we already have a selected journal, don't change it unless it's no longer valid
+      if (selectedJournalId && (owned.find(j => j.id === selectedJournalId) || joined.find(j => j.id === selectedJournalId))) {
+        // Keeps current selection
+      } else if (preselect) {
+        setSelectedJournalId(preselect)
+        setSelectedJournalIds(paramInOwned ? [preselect] : [])
+      }
+    } catch {
+      setOwnedJournals([])
+      setJoinedJournals([])
+    }
+  }
+
+  async function loadReceivedInvites() {
+    try {
+      const invites = await invitationsService.getReceivedPendingInvitations()
+      setReceivedInvites(invites)
+    } catch {}
+  }
+
+  async function refresh() {
+    setIsRefreshing(true)
+    try {
+      await Promise.all([
+        loadMemberJournals(),
+        loadReceivedInvites(),
+        selectedJournalId ? loadCoAuthors(selectedJournalId) : Promise.resolve(),
+        personalJournal?.id ? loadConnections(personalJournal.id) : Promise.resolve(),
+        expandedJournalId ? (async () => {
+          try {
+            const memberData = await invitationsService.getMembers(expandedJournalId)
+            setJoinedJournalMembers((memberData as any) ?? [])
+          } catch {}
+        })() : Promise.resolve()
+      ])
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    loadMemberJournals()
   }, [user?.id, isPlus])
 
   // Re-apply journal param on back-and-forth nav
@@ -163,9 +202,7 @@ export default function MembersScreen() {
 
   // ─── Load received invitations (runs once on mount, independent of journal) ─
   useEffect(() => {
-    invitationsService.getReceivedPendingInvitations()
-      .then(setReceivedInvites)
-      .catch(() => { })
+    loadReceivedInvites()
   }, [])
 
   async function toggleJournalMembers(journalId: string) {
@@ -522,6 +559,7 @@ export default function MembersScreen() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={refresh} tintColor={colors.ink} />}
         >
 
           {/* ── Co-Authors tab (Plus only) ─────────────────────────────────── */}

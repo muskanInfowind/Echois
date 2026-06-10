@@ -13,7 +13,7 @@ export const authService = {
       },
     })
     if (error) throw error
-    
+
     // Supabase email enumeration protection returns success but with an empty identities array
     // if the email is already registered. We can detect this and throw a friendly error.
     if (data?.user?.identities && data.user.identities.length === 0) {

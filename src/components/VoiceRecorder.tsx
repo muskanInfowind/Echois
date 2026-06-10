@@ -109,7 +109,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
       const wv = preloadWaveform ?? Array(BAR_COUNT).fill(0.5)
       meterHistoryRef.current = [...wv]
       wv.forEach((v, i) => barsRef.current[i]?.setValue(v))
-      
+
       setState(startInTrim ? 'trimming' : 'stopped')
 
       // Briefly load the audio to determine the exact raw original duration
@@ -117,7 +117,7 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
         if (status.isLoaded) {
           const originalDuration = status.durationMillis ?? preloadDurationMs ?? 0
           setDurationMs(originalDuration)
-          sound.unloadAsync().catch(() => {})
+          sound.unloadAsync().catch(() => { })
 
           if (tStart > 0 || tEnd > 0) {
             const startFrac = originalDuration > 0 ? Math.min(0.95, tStart / originalDuration) : 0
@@ -175,8 +175,8 @@ export function VoiceRecorder({ visible, onClose, onSave, preloadUri, preloadDur
 
   async function stopEverything() {
     if (timerRef.current) clearInterval(timerRef.current)
-    try { await recording.current?.stopAndUnloadAsync() } catch {}
-    try { await soundRef.current?.unloadAsync() } catch {}
+    try { await recording.current?.stopAndUnloadAsync() } catch { }
+    try { await soundRef.current?.unloadAsync() } catch { }
     recording.current = null
     soundRef.current = null
     if (isMountedRef.current) setIsPlaying(false)

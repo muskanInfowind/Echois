@@ -73,22 +73,32 @@ export default Sentry.wrap(function RootLayout() {
   const router = useRouter()
   const segments = useSegments()
 
+  // useLastNotificationResponse handles all notification clicks (both cold and warm starts)
+  const lastNotificationResponse = Notifications.useLastNotificationResponse()
+  const processedNotificationId = useRef<string | null>(null)
+
   useEffect(() => {
-    notificationListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data
+    if (!ready || !session || !profile?.onboarding_complete || segments[0] !== '(app)') return
+    if (lastNotificationResponse) {
+      const responseId = lastNotificationResponse.notification.request.identifier
+      if (processedNotificationId.current === responseId) return
+      
+      processedNotificationId.current = responseId
+      const data = lastNotificationResponse.notification.request.content.data
       const promptBody = data?.promptBody as string | undefined
       const entryId = data?.entryId as string | undefined
 
       if (promptBody) {
-        router.push({ pathname: '/(app)/create', params: { promptBody } } as any)
+        setTimeout(() => {
+          router.push({ pathname: '/(app)/create', params: { promptBody } } as any)
+        }, 100)
       } else if (entryId) {
-        router.push({ pathname: '/(app)/feed/[id]', params: { id: entryId } } as any)
+        setTimeout(() => {
+          router.push({ pathname: '/(app)/feed/[id]', params: { id: entryId } } as any)
+        }, 100)
       }
-    })
-    return () => {
-      notificationListener.current?.remove()
     }
-  }, [router])
+  }, [lastNotificationResponse, ready, session, profile?.onboarding_complete, router, segments])
 
   const ready = (fontsLoaded || !!fontError) && !isLoading
 
