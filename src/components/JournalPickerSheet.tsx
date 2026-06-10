@@ -22,11 +22,11 @@ export function JournalPickerSheet({ visible, onClose }: Props) {
   const memberJournals = useMemberJournals()
   const { activeSharedJournalId, setActiveSharedJournalId, setFeedMode, setMemberJournals } = useJournalStore()
 
-  const [showCreate, setShowCreate]   = useState(false)
-  const [newName, setNewName]         = useState('')
-  const [isCreating, setIsCreating]   = useState(false)
-  const [deletingId, setDeletingId]   = useState<string | null>(null)
-  const [leavingId, setLeavingId]     = useState<string | null>(null)
+  const [showCreate, setShowCreate] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [isCreating, setIsCreating] = useState(false)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [leavingId, setLeavingId] = useState<string | null>(null)
 
   const slideAnim = useRef(new Animated.Value(300)).current
 
@@ -166,126 +166,126 @@ export function JournalPickerSheet({ visible, onClose }: Props) {
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.kavWrapper}
-        >
-        <Animated.View
-          style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}
-          // Prevent taps inside the sheet from closing it
-          onStartShouldSetResponder={() => true}
-        >
-          {/* Handle */}
-          <View style={styles.handle} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1 }}
+      >
+        <Pressable style={styles.backdrop} onPress={onClose}>
+          <Animated.View
+            style={[styles.sheet, { transform: [{ translateY: slideAnim }] }]}
+            // Prevent taps inside the sheet from closing it
+            onStartShouldSetResponder={() => true}
+          >
+            {/* Handle */}
+            <View style={styles.handle} />
 
-          {/* Label */}
-          <Text style={styles.sectionLabel}>Your Journals</Text>
+            {/* Label */}
+            <Text style={styles.sectionLabel}>Your Journals</Text>
 
-          {/* Journal list */}
-          {memberJournals.length === 0 ? (
-            <View style={styles.emptyRow}>
-              <Text style={styles.emptyText}>No shared journals yet.</Text>
-            </View>
-          ) : (
-            memberJournals.map((j, i) => {
-              const isActive = j.id === activeSharedJournalId
-              return (
-                <TouchableOpacity
-                  key={j.id}
-                  style={[styles.row, i < memberJournals.length - 1 && styles.rowBorder]}
-                  onPress={() => selectJournal(j.id)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.rowLeft}>
-                    <View style={[styles.dot, isActive && styles.dotActive]} />
-                    <Text style={styles.journalName} numberOfLines={1}>{j.name}</Text>
-                  </View>
-                  <View style={styles.rowRight}>
-                    <Text style={styles.roleLabel}>
-                      {j.role === 'owner' ? 'MINE' : 'INVITED'}
-                    </Text>
-                    {j.role === 'owner' ? (
-                      <TouchableOpacity
-                        style={styles.deleteBtn}
-                        onPress={() => confirmDelete(j.id, j.name)}
-                        hitSlop={8}
-                        activeOpacity={0.6}
-                      >
-                        {deletingId === j.id
-                          ? <ActivityIndicator size="small" color={colors.inkTertiary} />
-                          : <Ionicons name="trash-outline" size={14} color={colors.inkTertiary} />
-                        }
-                      </TouchableOpacity>
-                    ) : (
-                      <TouchableOpacity
-                        style={styles.deleteBtn}
-                        onPress={() => confirmLeave(j.id, j.name)}
-                        hitSlop={8}
-                        activeOpacity={0.6}
-                      >
-                        {leavingId === j.id
-                          ? <ActivityIndicator size="small" color={colors.inkTertiary} />
-                          : <Ionicons name="close-outline" size={16} color={colors.inkTertiary} />
-                        }
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </TouchableOpacity>
-              )
-            })
-          )}
-
-          {/* Create form or button */}
-          {canCreate && (
-            showCreate ? (
-              <View style={styles.createBlock}>
-                <TextInput
-                  style={styles.input}
-                  value={newName}
-                  onChangeText={setNewName}
-                  placeholder="Journal name"
-                  placeholderTextColor={colors.inkTertiary}
-                  autoFocus
-                  returnKeyType="done"
-                  onSubmitEditing={createJournal}
-                  maxLength={40}
-                />
-                <TouchableOpacity
-                  style={[styles.createBtn, (!newName.trim() || isCreating) && styles.createBtnDisabled]}
-                  onPress={createJournal}
-                  disabled={!newName.trim() || isCreating}
-                  activeOpacity={0.85}
-                >
-                  {isCreating
-                    ? <ActivityIndicator size="small" color={colors.bg} />
-                    : <Text style={styles.createBtnLabel}>Create.</Text>
-                  }
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.cancelCreate}
-                  onPress={() => { setShowCreate(false); setNewName(''); Keyboard.dismiss() }}
-                  hitSlop={8}
-                >
-                  <Text style={styles.cancelCreateLabel}>Cancel</Text>
-                </TouchableOpacity>
+            {/* Journal list */}
+            {memberJournals.length === 0 ? (
+              <View style={styles.emptyRow}>
+                <Text style={styles.emptyText}>No shared journals yet.</Text>
               </View>
             ) : (
-              <TouchableOpacity
-                style={styles.newBtn}
-                onPress={() => setShowCreate(true)}
-                activeOpacity={0.85}
-              >
-                <Ionicons name="add" size={14} color={colors.bg} />
-                <Text style={styles.newBtnLabel}>Create a journal.</Text>
-              </TouchableOpacity>
-            )
-          )}
+              memberJournals.map((j, i) => {
+                const isActive = j.id === activeSharedJournalId
+                return (
+                  <TouchableOpacity
+                    key={j.id}
+                    style={[styles.row, i < memberJournals.length - 1 && styles.rowBorder]}
+                    onPress={() => selectJournal(j.id)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.rowLeft}>
+                      <View style={[styles.dot, isActive && styles.dotActive]} />
+                      <Text style={styles.journalName} numberOfLines={1}>{j.name}</Text>
+                    </View>
+                    <View style={styles.rowRight}>
+                      <Text style={styles.roleLabel}>
+                        {j.role === 'owner' ? 'MINE' : 'INVITED'}
+                      </Text>
+                      {j.role === 'owner' ? (
+                        <TouchableOpacity
+                          style={styles.deleteBtn}
+                          onPress={() => confirmDelete(j.id, j.name)}
+                          hitSlop={8}
+                          activeOpacity={0.6}
+                        >
+                          {deletingId === j.id
+                            ? <ActivityIndicator size="small" color={colors.inkTertiary} />
+                            : <Ionicons name="trash-outline" size={14} color={colors.inkTertiary} />
+                          }
+                        </TouchableOpacity>
+                      ) : (
+                        <TouchableOpacity
+                          style={styles.deleteBtn}
+                          onPress={() => confirmLeave(j.id, j.name)}
+                          hitSlop={8}
+                          activeOpacity={0.6}
+                        >
+                          {leavingId === j.id
+                            ? <ActivityIndicator size="small" color={colors.inkTertiary} />
+                            : <Ionicons name="close-outline" size={16} color={colors.inkTertiary} />
+                          }
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                )
+              })
+            )}
 
-          <View style={styles.bottomSpacer} />
-        </Animated.View>
-        </KeyboardAvoidingView>
-      </Pressable>
+            {/* Create form or button */}
+            {canCreate && (
+              showCreate ? (
+                <View style={styles.createBlock}>
+                  <TextInput
+                    style={styles.input}
+                    value={newName}
+                    onChangeText={setNewName}
+                    placeholder="Journal name"
+                    placeholderTextColor={colors.inkTertiary}
+                    autoFocus
+                    returnKeyType="done"
+                    onSubmitEditing={createJournal}
+                    maxLength={40}
+                  />
+                  <TouchableOpacity
+                    style={[styles.createBtn, (!newName.trim() || isCreating) && styles.createBtnDisabled]}
+                    onPress={createJournal}
+                    disabled={!newName.trim() || isCreating}
+                    activeOpacity={0.85}
+                  >
+                    {isCreating
+                      ? <ActivityIndicator size="small" color={colors.bg} />
+                      : <Text style={styles.createBtnLabel}>Create.</Text>
+                    }
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.cancelCreate}
+                    onPress={() => { setShowCreate(false); setNewName(''); Keyboard.dismiss() }}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.cancelCreateLabel}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={styles.newBtn}
+                  onPress={() => setShowCreate(true)}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons name="add" size={14} color={colors.bg} />
+                  <Text style={styles.newBtnLabel}>Create a journal.</Text>
+                </TouchableOpacity>
+              )
+            )}
+
+            <View style={styles.bottomSpacer} />
+          </Animated.View>
+        </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   )
 }
@@ -427,6 +427,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ink,
     paddingVertical: 14,
     marginTop: 16,
+    marginBottom: 16
   },
   newBtnLabel: {
     fontFamily: fonts.ui,

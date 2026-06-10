@@ -70,7 +70,7 @@ export function DraftPublishBar({ entryId, onPublished, onKeepAsDraft }: Props) 
         await entriesService.shareToJournals(entryId, [selectedJournalId])
         // Notify all other journal members of the new entry
         if (user) {
-          entriesService.notifyNewEntry(selectedJournalId, user.id, null)
+          entriesService.notifyNewEntry(selectedJournalId, user.id, null, entryId)
         }
       }
 

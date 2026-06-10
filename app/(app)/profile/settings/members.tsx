@@ -87,6 +87,9 @@ export default function MembersScreen() {
   // User IDs with a pending/sent connection invite — hide from suggestions
   const [sentConnectionInviteUserIds, setSentConnectionInviteUserIds] = useState<Set<string>>(new Set())
 
+  // Emails that have already been invited during this session
+  const [blockedEmails, setBlockedEmails] = useState<string[]>([])
+
   // ─── Joined journal member visibility ─────────────────────────────────────
   const [expandedJournalId, setExpandedJournalId] = useState<string | null>(null)
   const [joinedJournalMembers, setJoinedJournalMembers] = useState<Member[]>([])
@@ -240,18 +243,32 @@ export default function MembersScreen() {
   }
 
   async function sendCoAuthorInvite() {
-    const email = coAuthorEmail.trim()
+    const email = coAuthorEmail.trim().toLowerCase()
     const targets = selectedJournalIds.length > 0 ? selectedJournalIds : (selectedJournalId ? [selectedJournalId] : [])
     if (!targets.length || !email) return
+
+    if (blockedEmails.includes(email)) {
+      Alert.alert('Already invited', `${email} has already been invited or is connected.`)
+      return
+    }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       Alert.alert('Invalid email', 'Please enter a valid email address.')
       return
     }
+
+    const isAlreadyInvited = pendingCoAuthorInvites.some(i => i.email?.toLowerCase() === email)
+    if (isAlreadyInvited) {
+      Alert.alert('Already invited', `${email} has already been invited. They should have a link in their inbox.`)
+      return
+    }
+
     setIsSendingCoAuthor(true)
     try {
       await Promise.all(targets.map((jid) => invitationsService.sendInvitation(jid, email, 'co_author')))
       const label = targets.length > 1 ? `${targets.length} journals` : 'your journal'
       Alert.alert('Invite sent', `An invite to ${label} has been sent to ${email}.`)
+      setBlockedEmails((prev) => [...prev, email])
       setCoAuthorEmail('')
       setShowCoAuthorInvite(false)
       setSelectedJournalIds([])
@@ -259,7 +276,8 @@ export default function MembersScreen() {
     } catch (err: any) {
       let message = err?.message ?? 'Could not send invite.'
       if (message.toLowerCase().includes('active invitation already exists')) {
-        message = `${coAuthorEmail.trim()} has already been invited. They should have a link in their inbox.`
+        message = `${email} has already been invited. They should have a link in their inbox.`
+        setBlockedEmails((prev) => [...prev, email])
       }
       Alert.alert('Already invited', message)
     } finally {
@@ -326,16 +344,30 @@ export default function MembersScreen() {
   }
 
   async function sendConnectionInvite() {
-    const email = connectionEmail.trim()
+    const email = connectionEmail.trim().toLowerCase()
     if (!personalJournal?.id || !email) return
+
+    if (blockedEmails.includes(email)) {
+      Alert.alert('Already invited', `${email} has already been invited or is connected.`)
+      return
+    }
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       Alert.alert('Invalid email', 'Please enter a valid email address.')
       return
     }
+
+    const isAlreadyInvited = pendingConnectionInvites.some(i => i.email?.toLowerCase() === email)
+    if (isAlreadyInvited) {
+      Alert.alert('Already invited', `${email} has already been invited. They should have a link in their inbox.`)
+      return
+    }
+
     setIsSendingConnection(true)
     try {
       await invitationsService.sendInvitation(personalJournal.id, email, 'connection')
       Alert.alert('Invite sent', `${email} will be able to view your shared entries.`)
+      setBlockedEmails((prev) => [...prev, email])
       setConnectionEmail('')
       setShowConnectionInvite(false)
       loadConnections(personalJournal.id)
@@ -343,6 +375,7 @@ export default function MembersScreen() {
       let message = err?.message ?? 'Could not send invite.'
       if (message.toLowerCase().includes('active invitation already exists')) {
         message = `${email} has already been invited. They should have a link in their inbox.`
+        setBlockedEmails((prev) => [...prev, email])
       }
       Alert.alert('Already invited', message)
     } finally {

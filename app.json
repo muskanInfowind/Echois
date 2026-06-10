@@ -26,7 +26,8 @@
         "NSPhotoLibraryUsageDescription": "Echois accesses your photos to add them to your journal.",
         "NSMicrophoneUsageDescription": "Echois uses your microphone to record voice memos.",
         "NSLocationWhenInUseUsageDescription": "Echois can tag the location of your memories (optional).",
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "PHPhotoLibraryPreventAutomaticLimitedAccessAlert": true
       },
       "appleTeamId": "89Q3BD2HPS"
     },

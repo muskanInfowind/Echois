@@ -341,6 +341,7 @@ export const entriesService = {
               title: 'New reflection',
               body: 'Someone added a reflection to your memory.',
               notification_type: 'comment',
+              data: { entryId },
             },
           })
           if (pushError) {
@@ -476,7 +477,7 @@ export const entriesService = {
   },
 
   // Fire-and-forget: notify all journal members (except author) of a new shared entry
-  notifyNewEntry(journalId: string, authorId: string, entryTitle: string | null) {
+  notifyNewEntry(journalId: string, authorId: string, entryTitle: string | null, entryId?: string) {
     const run = async () => {
       const { data: members } = await supabase
         .from('journal_members')
@@ -490,7 +491,7 @@ export const entriesService = {
       const body = entryTitle ? `"${entryTitle}"` : 'Someone added a new entry to your shared journal.'
       for (const m of members) {
         supabase.functions.invoke('send-push', {
-          body: { user_id: m.user_id, title, body, notification_type: 'journal_update' },
+          body: { user_id: m.user_id, title, body, notification_type: 'journal_update', data: entryId ? { entryId } : {} },
         }).catch(() => { })
       }
     }

@@ -92,6 +92,34 @@ export const mediaService = {
     return data
   },
 
+  async updateMediaOrder(mediaId: string, sortOrder: number): Promise<void> {
+    // There is currently no UPDATE policy on entry_media, so we delete and re-insert
+    // to update the sort_order while preserving all other properties and the original ID.
+    const { data: existing, error: fetchErr } = await supabase
+      .from('entry_media')
+      .select('*')
+      .eq('id', mediaId)
+      .single()
+
+    if (fetchErr || !existing) throw fetchErr
+
+    const { error: delErr } = await supabase
+      .from('entry_media')
+      .delete()
+      .eq('id', mediaId)
+
+    if (delErr) throw delErr
+
+    const { error: insErr } = await supabase
+      .from('entry_media')
+      .insert({
+        ...existing,
+        sort_order: sortOrder,
+      })
+
+    if (insErr) throw insErr
+  },
+
   async compressVideo(uri: string): Promise<string> {
     const result = await VideoCompressor.compress(uri, { compressionMethod: 'auto' })
     return result

@@ -75,9 +75,14 @@ export default Sentry.wrap(function RootLayout() {
 
   useEffect(() => {
     notificationListener.current = Notifications.addNotificationResponseReceivedListener((response) => {
-      const promptBody = response.notification.request.content.data?.promptBody as string | undefined
+      const data = response.notification.request.content.data
+      const promptBody = data?.promptBody as string | undefined
+      const entryId = data?.entryId as string | undefined
+
       if (promptBody) {
         router.push({ pathname: '/(app)/create', params: { promptBody } } as any)
+      } else if (entryId) {
+        router.push({ pathname: '/(app)/feed/[id]', params: { id: entryId } } as any)
       }
     })
     return () => {

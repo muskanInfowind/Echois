@@ -178,6 +178,8 @@ function VideoPlayer({ url, screenWidth, screenHeight, onClose, videoRef }: {
   videoRef: React.RefObject<Video>
 }) {
   const { top: topInset, bottom: bottomInset } = useSafeAreaInsets()
+  const [isFinished, setIsFinished] = useState(false)
+
   return (
     <View style={[styles.videoBg, { paddingBottom: bottomInset }]}>
       <StatusBar hidden />
@@ -188,9 +190,26 @@ function VideoPlayer({ url, screenWidth, screenHeight, onClose, videoRef }: {
         resizeMode={ResizeMode.CONTAIN}
         shouldPlay
         useNativeControls
+        onPlaybackStatusUpdate={(status) => {
+          if ('didJustFinish' in status && status.didJustFinish) {
+            setIsFinished(true);
+          }
+        }}
       />
+      {isFinished && (
+        <View style={styles.replayOverlay}>
+          <TouchableOpacity
+            onPress={() => {
+              setIsFinished(false);
+              videoRef.current?.playFromPositionAsync(0);
+            }}
+          >
+            <Ionicons name="refresh-circle" size={80} color="rgba(255,255,255,0.9)" />
+          </TouchableOpacity>
+        </View>
+      )}
       <TouchableOpacity
-        style={[styles.closeBtn, { top: Math.max(topInset, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 40 }]}
+        style={[styles.closeBtn, { top: Math.max(topInset, Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) : 44) + 60 }]}
         onPress={onClose}
         hitSlop={16}
       >
@@ -360,6 +379,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.15)',
   },
   videoBg: { flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  replayOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
   dotsRow: {
     position: 'absolute', bottom: 12, left: 0, right: 0,
     flexDirection: 'row', justifyContent: 'center', gap: 6,

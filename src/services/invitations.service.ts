@@ -18,7 +18,7 @@ export const invitationsService = {
       try {
         const body = await (error as any).context?.json()
         if (body?.error) message = body.error
-      } catch {}
+      } catch { }
       throw new Error(message)
     }
     return data as { invitation_id: string; token: string; invite_url: string }
@@ -35,7 +35,7 @@ export const invitationsService = {
     })
     if (error) {
       let message = error.message
-      try { const p = JSON.parse(message); if (p?.error) message = p.error } catch {}
+      try { const p = JSON.parse(message); if (p?.error) message = p.error } catch { }
       throw new Error(message)
     }
     return data as { invitation_id: string; token: string; invite_url: string }
@@ -50,7 +50,7 @@ export const invitationsService = {
       try {
         const body = await (error as any).context?.json()
         if (body?.error) message = body.error
-      } catch {}
+      } catch { }
       throw new Error(message)
     }
     return data as { journal_id: string; role: JournalMember['role'] }
@@ -189,23 +189,29 @@ export const invitationsService = {
   },
 
   async removeConnection(myJournalId: string, connectionUserId: string, myUserId: string): Promise<void> {
-    // Remove them from my personal journal
-    await this.removeMember(myJournalId, connectionUserId)
-
-    // Remove me from their personal journal (bidirectional — both rows created on accept)
-    const { data: theirJournal } = await supabase
+    // Fetch their personal journal before removing the connection
+    const { data: theirJournals } = await supabase
       .from('journals')
       .select('id')
       .eq('owner_id', connectionUserId)
       .eq('type', 'personal')
-      .maybeSingle()
+      .limit(1)
 
-    if (theirJournal) {
-      await supabase
+    // Remove them from my personal journal
+    await this.removeMember(myJournalId, connectionUserId)
+
+    // Remove me from their personal journal (bidirectional — both rows created on accept)
+    if (theirJournals && theirJournals.length > 0) {
+      const { error } = await supabase
         .from('journal_members')
         .delete()
-        .eq('journal_id', theirJournal.id)
+        .eq('journal_id', theirJournals[0].id)
         .eq('user_id', myUserId)
+
+      if (error) {
+        console.error("Failed to remove connection from their journal:", error)
+        throw error
+      }
     }
   },
 

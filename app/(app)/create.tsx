@@ -1,30 +1,15 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import {
-  View, Text, StyleSheet, TouchableOpacity, ScrollView,
+  View, Text, StyleSheet, TouchableOpacity,
   KeyboardAvoidingView, Platform, TextInput, Alert, Modal, Pressable,
   FlatList, NativeModules, NativeEventEmitter,
 } from 'react-native'
+import { ScrollView } from 'react-native-gesture-handler'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { isExpoGo } from '../../src/lib/platform'
 import VideoTrim, { showEditor } from 'react-native-video-trim'
 
-let DraggableFlatList: any
-let ScaleDecorator: any
-if (!isExpoGo) {
-  try {
-    const DraggableModule = require('react-native-draggable-flatlist')
-    DraggableFlatList = DraggableModule.default
-    ScaleDecorator = DraggableModule.ScaleDecorator
-  } catch (e) {
-    console.warn('Failed to load react-native-draggable-flatlist:', e)
-  }
-}
-
-// Fallback ScaleDecorator if DraggableFlatList is missing
-const SafeScaleDecorator = ({ children }: any) => {
-  if (ScaleDecorator) return <ScaleDecorator activeScale={1.08}>{children}</ScaleDecorator>
-  return <View>{children}</View>
-}
+import { SortableRow } from '@/components/HorizontalDragList'
 
 import * as Location from 'expo-location'
 import * as Haptics from 'expo-haptics'
@@ -62,12 +47,10 @@ function entryWaveform(seed: string): number[] {
 type PickedMedia =
   | { uri: string; type: 'photo'; mimeType: string; aspectRatio: number }
   | { uri: string; type: 'video'; mimeType: string; aspectRatio: number; thumbnailUri: string; durationS: number }
-type ExistingMedia = { kind: 'existing'; id: string; storagePath: string; thumbnailPath: string | null; signedUri: string | null; aspectRatio: number | null; mediaType: string; durationSeconds: number | null }
+type ExistingMedia = { kind: 'existing'; id: string; storagePath: string; thumbnailPath: string | null; signedUri: string | null; signedThumbnailUri: string | null; aspectRatio: number | null; mediaType: string; durationSeconds: number | null }
 
-// Unified draggable item — each item has a stable key for DraggableFlatList
-type MediaItem =
-  | { key: string; kind: 'existing'; data: ExistingMedia }
-  | { key: string; kind: 'new'; index: number; data: PickedMedia }
+// Unified draggable item
+type MediaItem = ExistingMedia | PickedMedia
 
 export default function CreateScreen() {
   const router = useRouter()
@@ -80,6 +63,7 @@ export default function CreateScreen() {
   const memberJournals = useMemberJournals()
   const { canUseVoice, canUseTags, canUploadVideo, maxPhotosPerEntry, maxVideosPerEntry, maxEntriesPerMonth, isPlus } = useSubscription()
   const maxAttachmentsPerEntry = maxPhotosPerEntry + maxVideosPerEntry + (canUseVoice ? 1 : 0)
+
 
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -97,6 +81,7 @@ export default function CreateScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [previewUri, setPreviewUri] = useState<string | null>(null)
   const [previewVideoUri, setPreviewVideoUri] = useState<string | null>(null)
+  const [isPreviewVideoFinished, setIsPreviewVideoFinished] = useState(false)
   const [showVoiceRecorder, setShowVoiceRecorder] = useState(false)
   const [existingMedia, setExistingMedia] = useState<ExistingMedia[]>([])
   const [removedMediaIds, setRemovedMediaIds] = useState<string[]>([])
@@ -122,6 +107,19 @@ export default function CreateScreen() {
   const [scopeDropdownOpen, setScopeDropdownOpen] = useState(false)
 
   const trimmingVideoAspectRatio = useRef<number>(16 / 9)
+
+  // True when the user already has the max number of photos (5) — disables the camera/gallery buttons
+  const currentPhotoCount = useMemo(() =>
+    media.filter((m) => !(m as any)._isAudio && m.type !== 'video').length +
+    existingMedia.filter((m) => !removedMediaIds.includes(m.id) && m.mediaType !== 'audio' && m.mediaType !== 'video').length
+    , [media, existingMedia, removedMediaIds])
+  const isPhotoLimitReached = currentPhotoCount >= maxPhotosPerEntry
+  const currentVideoCount = useMemo(() =>
+    media.filter((m) => m.type === 'video').length +
+    existingMedia.filter((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id)).length
+    , [media, existingMedia, removedMediaIds])
+  // Disable buttons only when BOTH photos AND videos are at their limits
+  const isMediaLimitReached = isPhotoLimitReached && (!canUploadVideo || currentVideoCount >= maxVideosPerEntry)
 
   useEffect(() => {
     const activeModule = VideoTrim || NativeModules.VideoTrim
@@ -317,6 +315,7 @@ export default function CreateScreen() {
             storagePath: m.storage_path,
             thumbnailPath: m.thumbnail_path ?? null,
             signedUri: await mediaService.getSignedUrl(m.storage_path).catch(() => null),
+            signedThumbnailUri: m.thumbnail_path ? await mediaService.getSignedUrl(m.thumbnail_path).catch(() => null) : null,
             aspectRatio: m.aspect_ratio ?? null,
             mediaType: m.type,
             durationSeconds: m.duration_s ?? null,
@@ -362,6 +361,11 @@ export default function CreateScreen() {
   }, [params.entryId, params.journalId, feedMode, activeSharedJournalId, lastTab, maxEntriesPerMonth]))
 
   async function openCamera() {
+    // Only block camera if photos are full AND no video capability (can't take a video either)
+    if (isPhotoLimitReached && !canUploadVideo) {
+      Alert.alert('Photo Limit Reached', `You can add up to ${maxPhotosPerEntry} photos per entry.`)
+      return
+    }
     const { status } = await ImagePicker.requestCameraPermissionsAsync()
     if (status !== 'granted') {
       Alert.alert('Camera access needed', 'Please allow camera access in Settings.')
@@ -448,6 +452,15 @@ export default function CreateScreen() {
   }
 
   async function pickFromGallery() {
+    // Block immediately if photo limit already reached and no video slots either
+    const currentPhotos = media.filter((m) => !(m as any)._isAudio && m.type !== 'video').length +
+      existingMedia.filter((m) => !removedMediaIds.includes(m.id) && m.mediaType !== 'audio' && m.mediaType !== 'video').length
+    const currentVideos = media.filter((m) => m.type === 'video').length +
+      existingMedia.filter((m) => m.mediaType === 'video' && !removedMediaIds.includes(m.id)).length
+    if (currentPhotos >= maxPhotosPerEntry && (!canUploadVideo || currentVideos >= maxVideosPerEntry)) {
+      Alert.alert('Limit Reached', `You can add up to ${maxPhotosPerEntry} photos and ${maxVideosPerEntry} videos per entry.`)
+      return
+    }
     const currentAttachmentCount = media.length + existingMedia.filter((m) => !removedMediaIds.includes(m.id)).length
     if (currentAttachmentCount >= maxAttachmentsPerEntry) {
       if (isPlus) {
@@ -471,22 +484,22 @@ export default function CreateScreen() {
 
     const totalSlots = maxAttachmentsPerEntry - currentAttachmentCount
 
-    if (photoSlots <= 0 && videoSlots <= 0) {
-      if (isPlus) {
-        Alert.alert('Limit Reached', `You have reached the maximum allowed photos (${maxPhotosPerEntry}) and videos (${maxVideosPerEntry}) for this entry.`)
-      } else {
-        Alert.alert('Upgrade to Plus', 'Plus members can add up to 5 photos, 2 videos, and 1 voice recording per entry.', [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Upgrade', onPress: () => router.push('/(app)/profile/settings/subscription') },
-        ])
-      }
+    // If photos are full but videos still have room, show videos-only picker
+    const photosAreFull = photoSlots <= 0
+    const videosAreFull = !canUploadVideo || videoSlots <= 0
+
+    if (photosAreFull && videosAreFull) {
+      Alert.alert('Limit Reached', `You have reached the maximum allowed photos (${maxPhotosPerEntry}) and videos (${maxVideosPerEntry}) for this entry.`)
       return
     }
 
-    const selectionLimit = Math.max(1, Math.min(totalSlots, Math.max(0, photoSlots) + Math.max(0, videoSlots)))
+    // Allow picking photos + videos together in one session.
+    // selectionLimit covers both types; per-type caps are enforced after selection.
+    const selectionLimit = Math.max(1, Math.max(0, photoSlots) + (canUploadVideo ? Math.max(0, videoSlots) : 0))
+    const mediaTypes = canUploadVideo ? ImagePicker.MediaTypeOptions.All : ImagePicker.MediaTypeOptions.Images
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: canUploadVideo ? ImagePicker.MediaTypeOptions.All : ImagePicker.MediaTypeOptions.Images,
+      mediaTypes,
       allowsMultipleSelection: true,
       selectionLimit,
       videoMaxDuration: 15,
@@ -500,7 +513,8 @@ export default function CreateScreen() {
     let addedCount = 0
 
     if (photoAssets.length > 0 && photoSlots > 0) {
-      const allowedPhotos = Math.min(photoSlots, totalSlots - addedCount)
+      const allowedPhotos = Math.min(photoSlots, photoAssets.length)
+      const droppedPhotos = photoAssets.length - allowedPhotos
       if (allowedPhotos > 0) {
         setMedia((prev) => {
           const existingUris = new Set(prev.map((m) => m.uri))
@@ -511,6 +525,9 @@ export default function CreateScreen() {
           addedCount += toAdd.length
           return [...prev, ...toAdd].slice(0, maxPhotosPerEntry)
         })
+      }
+      if (droppedPhotos > 0) {
+        Alert.alert('Photo Limit Reached', `Only ${allowedPhotos} photo${allowedPhotos !== 1 ? 's' : ''} were added. You can add up to ${maxPhotosPerEntry} photos per entry.`)
       }
     }
 
@@ -552,9 +569,9 @@ export default function CreateScreen() {
     }
   }
 
-  function removeMedia(index: number) {
-    setMedia((prev) => prev.filter((_, i) => i !== index))
-  }
+  const removeMediaByUri = useCallback((uri: string) => {
+    setMedia((prev) => prev.filter((m) => m.uri !== uri))
+  }, [])
 
   async function handleMicPress() {
     if (canUseVoice) {
@@ -617,9 +634,8 @@ export default function CreateScreen() {
     } as any
     if (trimReplacingId) {
       if (trimReplacingId.startsWith('new-')) {
-        // Replace existing unsaved audio item in the media array
-        const idx = parseInt(trimReplacingId.replace('new-', ''), 10)
-        setMedia((prev) => prev.map((m, i) => i === idx && (m as any)._isAudio ? newItem : m))
+        const replaceUri = trimReplacingId.replace('new-', '')
+        setMedia((prev) => prev.map((m) => m.uri === replaceUri && (m as any)._isAudio ? newItem : m))
       } else {
         // Replace a saved-to-DB audio item
         setRemovedMediaIds((prev) => [...prev, trimReplacingId])
@@ -695,7 +711,13 @@ export default function CreateScreen() {
           const m = existingMedia.find((e) => e.id === id)
           if (m) await mediaService.deleteMedia(id, m.storagePath, m.thumbnailPath ?? undefined)
         }
-        const keepCount = existingMedia.length - removedMediaIds.length
+        let keepCount = 0
+        for (const m of existingMedia) {
+          if (!removedMediaIds.includes(m.id)) {
+            await mediaService.updateMediaOrder(m.id, keepCount)
+            keepCount++
+          }
+        }
         for (let i = 0; i < media.length; i++) {
           const m = media[i] as any
           if (m._isAudio) {
@@ -776,9 +798,14 @@ export default function CreateScreen() {
       if (selectedPrompt?.isMine && selectedPrompt.id) {
         promptsService.deleteUserPrompt(selectedPrompt.id).catch(() => { })
       }
-      if (sharingScope === 'family' && selectedJournalIds.length > 0) {
-        for (const jId of selectedJournalIds) {
-          entriesService.notifyNewEntry(jId, user.id, title.trim() || null)
+      if (sharingScope === 'family') {
+        const currentSelected = selectedJournalIds
+        const newlySharedIds = isEditing
+          ? currentSelected.filter(id => !originalJournalIds.includes(id))
+          : currentSelected
+
+        for (const jId of newlySharedIds) {
+          entriesService.notifyNewEntry(jId, user.id, title.trim() || null, entryId)
         }
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
@@ -953,7 +980,13 @@ export default function CreateScreen() {
           const m = existingMedia.find((e) => e.id === id)
           if (m) await mediaService.deleteMedia(id, m.storagePath, m.thumbnailPath ?? undefined)
         }
-        const keepCount = existingMedia.length - removedMediaIds.length
+        let keepCount = 0
+        for (const m of existingMedia) {
+          if (!removedMediaIds.includes(m.id)) {
+            await mediaService.updateMediaOrder(m.id, keepCount)
+            keepCount++
+          }
+        }
         for (let i = 0; i < media.length; i++) {
           const m = media[i] as any
           if (m._isAudio) {
@@ -1034,16 +1067,19 @@ export default function CreateScreen() {
     }
   }
 
-  const renderMediaItem = ({ item, drag, isActive }: any) => {
-    if (item.kind === 'existing') {
-      const m = item.data
+  const renderMediaItem = useCallback(({ item, drag, isDragging }: any) => {
+    const isActive = isDragging
+    if ('kind' in item && item.kind === 'existing') {
+      const m = item
       return (
-        <SafeScaleDecorator>
-          <Pressable onLongPress={drag} delayLongPress={200} style={[styles.thumb, isActive && styles.thumbDragging]}>
+        <View style={{ paddingRight: 10 }}>
+          <View style={[styles.thumb, isActive && styles.thumbDragging]}>
             {m.mediaType === 'audio' ? (
               <TouchableOpacity
                 style={[styles.thumbImage, styles.audioThumb]}
                 onPress={() => setAudioPlayerSource(m)}
+                onLongPress={drag}
+                delayLongPress={200}
                 activeOpacity={0.8}
               >
                 <View style={styles.audioThumbWave}>
@@ -1058,8 +1094,23 @@ export default function CreateScreen() {
                 ) : null}
               </TouchableOpacity>
             ) : (
-              <TouchableOpacity onPress={() => m.signedUri && setPreviewUri(m.signedUri)} style={StyleSheet.absoluteFill}>
-                <Image source={m.signedUri ? { uri: m.signedUri } : undefined} style={styles.thumbImage} contentFit="cover" />
+              <TouchableOpacity
+                onPress={() => m.signedUri && (m.mediaType === 'video' ? setPreviewVideoUri(m.signedUri) : setPreviewUri(m.signedUri))}
+                onLongPress={drag}
+                delayLongPress={200}
+                style={StyleSheet.absoluteFill}>
+                <Image
+                  source={m.signedThumbnailUri || m.signedUri || undefined}
+                  style={styles.thumbImage}
+                  contentFit="cover"
+                  recyclingKey={m.signedThumbnailUri || m.signedUri || m.id}
+                  transition={0}
+                />
+                {m.mediaType === 'video' && (
+                  <View style={styles.videoPlayOverlay} pointerEvents="none">
+                    <Ionicons name="play-circle" size={28} color="rgba(255,255,255,0.85)" />
+                  </View>
+                )}
               </TouchableOpacity>
             )}
             <TouchableOpacity
@@ -1068,14 +1119,13 @@ export default function CreateScreen() {
             >
               <Ionicons name="close-circle" size={20} color="#FFF" />
             </TouchableOpacity>
-          </Pressable>
-        </SafeScaleDecorator>
+          </View>
+        </View>
       )
     }
 
     // New (unsaved) media item
-    const m = item.data
-    const i = item.index
+    const m = item
     const isAudio = (m as any)._isAudio
     const durationMs = (m as any).durationMs as number | undefined
     const waveform: number[] = (m as any)._waveform ?? [0.4, 0.7, 1.0, 0.6, 0.9, 0.5, 0.8, 0.4, 0.7, 0.5, 0.8, 0.6, 0.9, 0.4, 0.7, 0.5, 0.8, 0.4, 0.9, 0.6, 0.5, 0.7, 0.4, 0.8, 0.6, 0.9, 0.5, 0.7]
@@ -1083,12 +1133,14 @@ export default function CreateScreen() {
       ? `${Math.floor(durationMs / 60000)}:${String(Math.floor((durationMs % 60000) / 1000)).padStart(2, '0')}`
       : null
     return (
-      <SafeScaleDecorator>
-        <Pressable onLongPress={drag} delayLongPress={200} style={[styles.thumb, isActive && styles.thumbDragging]}>
+      <View style={{ paddingRight: 10 }}>
+        <View style={[styles.thumb, isActive && styles.thumbDragging]}>
           {isAudio ? (
             <TouchableOpacity
               style={[styles.thumbImage, styles.audioThumb]}
               activeOpacity={0.8}
+              onLongPress={drag}
+              delayLongPress={200}
               onPress={() => {
                 const uri = (m as any).uri as string
                 const dur = (m as any).durationMs as number ?? 0
@@ -1101,7 +1153,7 @@ export default function CreateScreen() {
                   waveform,
                 })
                 setTrimModeOnOpen(true)
-                setTrimReplacingId(`new-${i}`)
+                setTrimReplacingId(`new-${uri}`)
                 setShowVoiceRecorder(true)
               }}
             >
@@ -1115,24 +1167,70 @@ export default function CreateScreen() {
               ) : null}
             </TouchableOpacity>
           ) : m.type === 'video' ? (
-            <TouchableOpacity onPress={() => setPreviewVideoUri((m as any).uri)} style={StyleSheet.absoluteFill} activeOpacity={0.9}>
-              <Image source={{ uri: (m as any).thumbnailUri }} style={styles.thumbImage} contentFit="cover" />
+            <TouchableOpacity
+              onPress={() => setPreviewVideoUri((m as any).uri)}
+              onLongPress={drag}
+              delayLongPress={200}
+              style={StyleSheet.absoluteFill}
+              activeOpacity={0.9}>
+              <Image
+                source={(m as any).thumbnailUri || undefined}
+                style={styles.thumbImage}
+                contentFit="cover"
+                recyclingKey={(m as any).thumbnailUri || (m as any).uri}
+                transition={0}
+              />
               <View style={styles.videoPlayOverlay} pointerEvents="none">
                 <Ionicons name="play-circle" size={28} color="rgba(255,255,255,0.85)" />
               </View>
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity onPress={() => setPreviewUri(m.uri)} style={StyleSheet.absoluteFill}>
-              <Image source={{ uri: m.uri }} style={styles.thumbImage} contentFit="cover" />
+            <TouchableOpacity
+              onPress={() => setPreviewUri(m.uri)}
+              onLongPress={drag}
+              delayLongPress={200}
+              style={StyleSheet.absoluteFill}>
+              <Image
+                source={m.uri || undefined}
+                style={styles.thumbImage}
+                contentFit="cover"
+                recyclingKey={m.uri}
+                transition={0}
+              />
             </TouchableOpacity>
           )}
-          <TouchableOpacity style={styles.thumbRemove} onPress={() => removeMedia(i)}>
+          <TouchableOpacity style={styles.thumbRemove} onPress={() => removeMediaByUri(m.uri)}>
             <Ionicons name="close-circle" size={20} color="#FFF" />
           </TouchableOpacity>
-        </Pressable>
-      </SafeScaleDecorator>
+        </View>
+      </View>
     )
-  }
+  }, [removeMediaByUri])
+
+  const mediaData = useMemo(() => [
+    ...existingMedia.filter((m) => !removedMediaIds.includes(m.id)),
+    ...media,
+  ], [existingMedia, media, removedMediaIds])
+
+  const keyExtractor = useCallback((item: any) => {
+    if ('kind' in item && item.kind === 'existing') return item.id
+    return `new-${item.uri}`
+  }, [])
+
+  const handleDragEnd = useCallback((newData: any[]) => {
+    const newExisting: ExistingMedia[] = []
+    const newMedia: PickedMedia[] = []
+    newData.forEach((item: any) => {
+      if ('kind' in item && item.kind === 'existing') newExisting.push(item)
+      else newMedia.push(item)
+    })
+
+    setExistingMedia((prev) => {
+      const removedItems = prev.filter(p => !newExisting.find(n => n.id === p.id))
+      return [...newExisting, ...removedItems]
+    })
+    setMedia(newMedia)
+  }, [])
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -1288,59 +1386,25 @@ export default function CreateScreen() {
           />
 
           {/* Media thumbnails — draggable to reorder */}
-          {(existingMedia.filter(m => !removedMediaIds.includes(m.id)).length > 0 || media.length > 0) && (
+          {mediaData.length > 0 && (
             <View style={styles.mediaRowWrapper}>
-              {(!isExpoGo && DraggableFlatList) ? (
-                <DraggableFlatList<MediaItem>
-                  data={[
-                    ...existingMedia
-                      .filter((m) => !removedMediaIds.includes(m.id))
-                      .map((m): MediaItem => ({ key: m.id, kind: 'existing', data: m })),
-                    ...media.map((m, i): MediaItem => ({ key: `new-${i}`, kind: 'new', index: i, data: m })),
-                  ]}
-                  horizontal
-                  keyExtractor={(item: MediaItem) => item.key}
-                  onDragBegin={() => {
-                    if (dragHintTimer.current) clearTimeout(dragHintTimer.current)
-                    setShowDragHint(false)
-                  }}
-                  onDragEnd={({ data }: { data: MediaItem[] }) => {
-                    // Rebuild existingMedia and media arrays from the new order
-                    const newExisting: ExistingMedia[] = []
-                    const newMedia: PickedMedia[] = []
-                    data.forEach((item: MediaItem) => {
-                      if (item.kind === 'existing') newExisting.push(item.data)
-                      else newMedia.push(item.data)
-                    })
-                    setExistingMedia(newExisting)
-                    setMedia(newMedia)
-                  }}
-                  contentContainerStyle={styles.mediaRow}
-                  showsHorizontalScrollIndicator={false}
-                  renderItem={renderMediaItem}
-
-                />
-              ) : (
-                <FlatList<MediaItem>
-                  data={[
-                    ...existingMedia
-                      .filter((m) => !removedMediaIds.includes(m.id))
-                      .map((m): MediaItem => ({ key: m.id, kind: 'existing', data: m })),
-                    ...media.map((m, i): MediaItem => ({ key: `new-${i}`, kind: 'new', index: i, data: m })),
-                  ]}
-                  horizontal
-                  keyExtractor={(item) => item.key}
-                  contentContainerStyle={styles.mediaRow}
-                  showsHorizontalScrollIndicator={false}
-                  renderItem={renderMediaItem}
-                />
-              )}
+              <SortableRow<MediaItem>
+                data={mediaData}
+                keyExtractor={keyExtractor}
+                onDragBegin={() => {
+                  if (dragHintTimer.current) clearTimeout(dragHintTimer.current)
+                  setShowDragHint(false)
+                }}
+                onReorder={handleDragEnd}
+                contentContainerStyle={styles.mediaRow}
+                renderItem={renderMediaItem}
+              />
             </View>
           )}
 
           {/* Drag-to-reorder hint — shown when 2+ media items present */}
-          {(existingMedia.filter(m => !removedMediaIds.includes(m.id)).length + media.length >= 2) && showDragHint && (
-            <Text style={styles.dragHint}>Hold to reorder</Text>
+          {(existingMedia.filter(m => !removedMediaIds.includes(m.id)).length + media.length >= 2) && (
+            <Text style={[styles.dragHint, { opacity: showDragHint ? 1 : 0 }]}>Hold to reorder</Text>
           )}
 
         </ScrollView>
@@ -1471,18 +1535,20 @@ export default function CreateScreen() {
             <TouchableOpacity
               onPress={openCamera}
               hitSlop={8}
+              disabled={isMediaLimitReached}
               accessibilityRole="button"
               accessibilityLabel="Camera"
             >
-              <Ionicons name="camera-outline" size={24} color={colors.ink} />
+              <Ionicons name="camera-outline" size={24} color={isMediaLimitReached ? colors.inkTertiary : colors.ink} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={pickFromGallery}
               hitSlop={8}
+              disabled={isMediaLimitReached}
               accessibilityRole="button"
               accessibilityLabel="Photo or video library"
             >
-              <Ionicons name="images-outline" size={24} color={colors.ink} />
+              <Ionicons name="images-outline" size={24} color={isMediaLimitReached ? colors.inkTertiary : colors.ink} />
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleMicPress}
@@ -1538,6 +1604,7 @@ export default function CreateScreen() {
         onRequestClose={() => {
           previewVideoRef.current?.unloadAsync().catch(() => { })
           setPreviewVideoUri(null)
+          setIsPreviewVideoFinished(false)
         }}
       >
         <View style={styles.previewOverlay}>
@@ -1546,6 +1613,7 @@ export default function CreateScreen() {
             onPress={() => {
               previewVideoRef.current?.unloadAsync().catch(() => { })
               setPreviewVideoUri(null)
+              setIsPreviewVideoFinished(false)
             }}
           >
             <Ionicons name="close" size={28} color="#FFF" />
@@ -1558,7 +1626,24 @@ export default function CreateScreen() {
               resizeMode={ResizeMode.CONTAIN}
               shouldPlay
               useNativeControls
+              onPlaybackStatusUpdate={(status) => {
+                if ('didJustFinish' in status && status.didJustFinish) {
+                  setIsPreviewVideoFinished(true);
+                }
+              }}
             />
+          )}
+          {isPreviewVideoFinished && (
+            <View style={styles.replayOverlay}>
+              <TouchableOpacity
+                onPress={() => {
+                  setIsPreviewVideoFinished(false);
+                  previewVideoRef.current?.playFromPositionAsync(0);
+                }}
+              >
+                <Ionicons name="refresh-circle" size={80} color="rgba(255,255,255,0.9)" />
+              </TouchableOpacity>
+            </View>
           )}
         </View>
       </Modal>
@@ -1805,9 +1890,7 @@ const styles = StyleSheet.create({
     height: 144,
   },
   mediaRow: {
-    paddingHorizontal: 20,
     paddingVertical: 12,
-    gap: 10,
   },
   thumbDragging: {
     opacity: 0.85,
@@ -2074,6 +2157,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '80%',
   },
+  replayOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
 
   tagZone: {
     borderTopWidth: StyleSheet.hairlineWidth,
